@@ -67,8 +67,10 @@ async def vote(
         raise HTTPException(503, "투표 처리에 실패했습니다. 잠시 후 다시 시도하세요.")
 
     # 신호 + 투표수 + effective threshold 한 번에. 삽입과 이 조회 사이에 스토리가
-    # 사라졌으면(예: cleanup cascade) 빈 dict 일 수 있어 .get 으로 방어(KeyError 500 방지).
+    # 사라졌으면(예: cleanup cascade) 후속 갱신 없이 없는 스토리와 같은 404로 응답.
     sig = await asyncio.to_thread(gather_story_signals, story_id)
+    if not sig:
+        raise HTTPException(404, "스토리를 찾을 수 없습니다")
     vote_count = sig.get("vote_count", 0)
     threshold = sig.get("threshold", DEFAULT_THRESHOLD)
 
