@@ -40,13 +40,8 @@ def _verify_token(authorization: str | None) -> str:
     return user_resp.user.id
 
 
-@router.post("/vote/{story_id}")
-async def vote(
-    story_id: str,
-    background_tasks: BackgroundTasks,
-    authorization: str | None = Header(default=None),
-):
-    _ensure_uuid(story_id)
+def _submit_vote(story_id: str, authorization: str | None) -> dict:
+    """인증부터 표 수 갱신까지 동기 I/O를 하나의 작업 스레드에서 실행한다."""
     user_id = _verify_token(authorization)
     db = get_db()
 
@@ -68,17 +63,29 @@ async def vote(
 
     # 신호 + 투표수 + effective threshold 한 번에. 삽입과 이 조회 사이에 스토리가
     # 사라졌으면(예: cleanup cascade) 후속 갱신 없이 없는 스토리와 같은 404로 응답.
-    sig = await asyncio.to_thread(gather_story_signals, story_id)
+    sig = gather_story_signals(story_id)
     if not sig:
         raise HTTPException(404, "스토리를 찾을 수 없습니다")
     vote_count = sig.get("vote_count", 0)
-    threshold = sig.get("threshold", DEFAULT_THRESHOLD)
 
-    # stories.vote_count 캐시 갱신 — 동시 투표 시 느린 코루틴이 낮은 카운트로 덮어쓰지
+    # stories.vote_count 캐시 갱신 — 동시 투표 시 늦게 끝난 요청이 낮은 카운트로 덮어쓰지
     # 않게 단조 증가(.lt)로 가드. (투표는 삽입 전용이라 카운트는 증가만 함)
     db.table("stories").update({"vote_count": vote_count}).eq("id", story_id).lt(
         "vote_count", vote_count
     ).execute()
+    return sig
+
+
+@router.post("/vote/{story_id}")
+async def vote(
+    story_id: str,
+    background_tasks: BackgroundTasks,
+    authorization: str | None = Header(default=None),
+):
+    _ensure_uuid(story_id)
+    sig = await asyncio.to_thread(_submit_vote, story_id, authorization)
+    vote_count = sig.get("vote_count", 0)
+    threshold = sig.get("threshold", DEFAULT_THRESHOLD)
 
     if vote_count >= threshold and not sig.get("archived"):
         background_tasks.add_task(archive_story, story_id)
