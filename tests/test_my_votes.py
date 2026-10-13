@@ -1,80 +1,83 @@
-"""'내 투표' 조회(GET /api/my/votes) 테스트.
+"""'내 투표' 조회: 사용자 격리, 최신순 500개, 인증 및 DB 오류 계약."""
 
-계약: 본인 토큰으로만 자신의 투표 story_id 목록을 받는다(최신순, 상한 500).
-무토큰/무효토큰은 401, DB 일시 오류는 503(내용 누출 없이).
-"""
-
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
+from uuid import uuid4
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-import main
-import routers.votes as votes_mod
-
-
-class FakeQuery:
-    def __init__(self, rows):
-        self._rows = rows
-        self.filters = {}
-
-    def select(self, *a, **k):
-        return self
-
-    def eq(self, col, val):
-        self.filters[col] = val
-        return self
-
-    def order(self, *a, **k):
-        return self
-
-    def limit(self, n):
-        self.filters["limit"] = n
-        return self
-
-    def execute(self):
-        return SimpleNamespace(data=self._rows)
-
-
-class FakeDB:
-    def __init__(self, rows):
-        self._rows = rows
-        self.last_query = None
-
-    def table(self, name):
-        assert name == "votes"
-        self.last_query = FakeQuery(self._rows)
-        return self.last_query
+from routers import votes
+from services.localdb import LocalClient
 
 
 @pytest.fixture
-def client():
-    return TestClient(main.app)
+def vote_api(monkeypatch):
+    db = LocalClient(":memory:", engine="sqlite")
+    monkeypatch.setattr(votes, "get_db", lambda: db)
+
+    def get_user(token):
+        if token == "empty":
+            return SimpleNamespace(user=None)
+        if token != "valid":
+            raise RuntimeError("invalid test token")
+        return SimpleNamespace(user=SimpleNamespace(id="user-abc"))
+
+    monkeypatch.setattr(votes, "get_anon_db", lambda: SimpleNamespace(
+        auth=SimpleNamespace(get_user=get_user),
+    ))
+    app = FastAPI()
+    app.include_router(votes.router)
+    with TestClient(app) as client:
+        yield client, db
 
 
-def test_my_votes_returns_ids_for_own_user(monkeypatch, client):
-    db = FakeDB([{"story_id": "s1", "created_at": "2026-07-03T00:00:00+00:00"},
-                 {"story_id": "s2", "created_at": "2026-07-01T00:00:00+00:00"}])
-    monkeypatch.setattr(votes_mod, "_verify_token", lambda auth: "user-abc")
-    monkeypatch.setattr(votes_mod, "get_db", lambda: db)
-    r = client.get("/api/my/votes", headers={"Authorization": "Bearer t"})
-    assert r.status_code == 200
-    assert r.json() == {"story_ids": ["s1", "s2"], "total": 2}
-    # 본인 user_id 로만 필터됐는지 (다른 사용자 이력 노출 차단)
-    assert db.last_query.filters["user_id"] == "user-abc"
-    assert db.last_query.filters["limit"] == 500
+def test_my_votes_returns_latest_500_ids_for_own_user(vote_api):
+    client, db = vote_api
+    story_ids = [str(uuid4()) for _ in range(502)]
+    db.table("stories").insert([
+        {"id": story_id, "category": "kindness", "body": "투표 테스트", "citations": []}
+        for story_id in story_ids
+    ]).execute()
+    start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    db.table("votes").insert([
+        {
+            "story_id": story_id,
+            "user_id": "user-abc" if index < 501 else "another-user",
+            "created_at": (start + timedelta(minutes=index)).isoformat(),
+        }
+        for index, story_id in enumerate(story_ids)
+    ]).execute()
+
+    response = client.get("/api/my/votes", headers={"Authorization": "Bearer valid"})
+
+    assert response.status_code == 200
+    assert response.json() == {"story_ids": story_ids[500:0:-1], "total": 500}
 
 
-def test_my_votes_requires_token(client):
-    r = client.get("/api/my/votes")
-    assert r.status_code == 401
+@pytest.mark.parametrize("authorization", [None, "Basic valid", "Bearer invalid", "Bearer empty"])
+def test_my_votes_requires_valid_token(vote_api, authorization):
+    client, _ = vote_api
+    headers = {"Authorization": authorization} if authorization else {}
+    response = client.get("/api/my/votes", headers=headers)
+    assert response.status_code == 401
 
 
-def test_my_votes_db_error_returns_503(monkeypatch, client):
-    monkeypatch.setattr(votes_mod, "_verify_token", lambda auth: "user-abc")
+@pytest.mark.parametrize("failure_stage", ["client", "query"])
+def test_my_votes_db_error_returns_503(monkeypatch, vote_api, failure_stage):
+    client, db = vote_api
+
     def boom():
-        raise RuntimeError("connection reset")
-    monkeypatch.setattr(votes_mod, "get_db", boom)
-    r = client.get("/api/my/votes", headers={"Authorization": "Bearer t"})
-    assert r.status_code == 503
-    assert "connection" not in r.text   # 내부 오류 내용 비노출
+        raise RuntimeError("private connection details")
+
+    if failure_stage == "client":
+        monkeypatch.setattr(votes, "get_db", boom)
+    else:
+        query = db.table("votes")
+        monkeypatch.setattr(query, "execute", boom)
+        monkeypatch.setattr(db, "table", lambda name: query)
+
+    response = client.get("/api/my/votes", headers={"Authorization": "Bearer valid"})
+    assert response.status_code == 503
+    assert response.json() == {"detail": "투표 이력 조회에 실패했습니다. 잠시 후 다시 시도하세요."}
