@@ -75,24 +75,16 @@ def _record_archive_failure(db, story_id: str, err: Exception) -> None:
         logger.warning(f"[archive] failure record failed for {story_id}: {e2}")
 
 
-async def archive_story(story_id: str) -> str | None:
-    """박제 실행. 성공 시 Arweave Tx ID 반환, 실패/선점실패 시 None."""
-    # ephemeral 키로 박제하면 재시작 후 과거 박제물 전부가 '다른 키로 서명됨'으로
-    # 검증 실패한다. 검증 불가한 박제물을 만들지 않도록 키 없으면 박제 스킵.
-    if not has_configured_key():
-        logger.info(f"[archive] AGENT_PRIVATE_KEY 미설정 — 박제 스킵 (story {story_id})")
-        return None
-
-    db = get_db()
-
+def _prepare_archive(db, story_id: str) -> tuple[str | None, dict | None]:
+    """동기 조회·선점·서명을 묶고 기존 Tx ID 또는 업로드할 서명 번들을 반환."""
     story_resp = db.table("stories").select("*").eq("id", story_id).limit(1).execute()
     if not story_resp.data:
-        return None
+        return None, None
     story = story_resp.data[0]
 
     tx = story.get("arweave_tx_id")
     if tx and tx != PENDING_MARKER:
-        return tx  # 이미 박제 완료
+        return tx, None  # 이미 박제 완료
 
     # ── 조건부 선점(claim) — 동시 트리거 중 단일 승자 보장 ──────────────────────
     now = datetime.now(timezone.utc)
@@ -115,7 +107,7 @@ async def archive_story(story_id: str) -> str | None:
             db.table("stories").select("arweave_tx_id").eq("id", story_id).limit(1).execute()
         )
         cur_tx = cur.data[0].get("arweave_tx_id") if cur.data else None
-        return cur_tx if cur_tx and cur_tx != PENDING_MARKER else None
+        return (cur_tx if cur_tx and cur_tx != PENDING_MARKER else None), None
 
     # ── 선점 성공 — 업로드 진행 ───────────────────────────────────────────────
     votes_resp = db.table("votes").select("user_id,created_at").eq("story_id", story_id).execute()
@@ -158,7 +150,33 @@ async def archive_story(story_id: str) -> str | None:
         "version": "heart-critique-archive-v2",
     }
 
-    signed = sign_dataset(dataset)
+    return None, sign_dataset(dataset)
+
+
+def _record_archive_success(db, story_id: str, tx_id: str, arweave_url: str) -> None:
+    """선점이 유지된 경우에만 업로드 완료를 동기 DB에 기록."""
+    # 내 선점(__pending__)을 아직 들고 있을 때만 확정 기록 — 그 사이 재선점/완료된
+    # 경우 승자의 tx_id 를 덮어쓰지 않는다(이중 박제·ETH 이중 지출 방지).
+    db.table("stories").update({
+        "archived_at": _now_iso(),
+        "arweave_tx_id": tx_id,
+        "arweave_url": arweave_url,
+        "last_archive_error": None,
+    }).eq("id", story_id).eq("arweave_tx_id", PENDING_MARKER).execute()
+
+
+async def archive_story(story_id: str) -> str | None:
+    """박제 실행. 동기 준비·기록은 작업 스레드에서 수행하고 업로드는 비동기로 실행."""
+    # ephemeral 키로 박제하면 재시작 후 과거 박제물 전부가 '다른 키로 서명됨'으로
+    # 검증 실패한다. 검증 불가한 박제물을 만들지 않도록 키 없으면 박제 스킵.
+    if not has_configured_key():
+        logger.info(f"[archive] AGENT_PRIVATE_KEY 미설정 — 박제 스킵 (story {story_id})")
+        return None
+
+    db = await asyncio.to_thread(get_db)
+    existing_tx, signed = await asyncio.to_thread(_prepare_archive, db, story_id)
+    if signed is None:
+        return existing_tx
 
     try:
         # Irys 정산이 90s 를 넘기면 Python 이 먼저 타임아웃→선점 해제하는데 업로더의
@@ -185,17 +203,11 @@ async def archive_story(story_id: str) -> str | None:
                 )
     except Exception as e:
         logger.warning(f"[archive] Irys upload failed for story {story_id}: {e}")
-        _record_archive_failure(db, story_id, e)  # 선점 해제 + 재시도 대상으로 표시
+        # 선점 해제 + 재시도 대상으로 표시하는 DB 작업도 이벤트 루프와 격리.
+        await asyncio.to_thread(_record_archive_failure, db, story_id, e)
         return None
 
-    # 내 선점(__pending__)을 아직 들고 있을 때만 확정 기록 — 그 사이 재선점/완료된
-    # 경우 승자의 tx_id 를 덮어쓰지 않는다(이중 박제·ETH 이중 지출 방지).
-    db.table("stories").update({
-        "archived_at": _now_iso(),
-        "arweave_tx_id": tx_id,
-        "arweave_url": arweave_url,
-        "last_archive_error": None,
-    }).eq("id", story_id).eq("arweave_tx_id", PENDING_MARKER).execute()
+    await asyncio.to_thread(_record_archive_success, db, story_id, tx_id, arweave_url)
 
     logger.info(f"[archive] Story {story_id} archived → {arweave_url}")
     return tx_id
