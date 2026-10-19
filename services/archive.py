@@ -224,17 +224,8 @@ def _backoff_ready(attempts: int, last_iso: str | None, now: datetime) -> bool:
     return (now - last).total_seconds() >= delay
 
 
-async def reconcile_pending_archives(limit: int = 5) -> int:
-    """임계값을 넘겼지만 박제되지 않은(또는 실패한) 글을 백오프 후 재시도.
-    tracker 백그라운드 루프가 주기적으로 호출. 실제 재시도한 글 수 반환.
-
-    '사라지기 전에 박제' 미션의 안전망: 일시 장애(uploader 다운/타임아웃/잔고부족)로
-    실패한 박제가 영영 누락되지 않게 한다."""
-    from services.threshold import gather_story_signals  # 순환 import 회피
-
-    if not has_configured_key():
-        return 0  # 서명키 없으면 박제 자체를 안 하므로 sweeper 도 무의미
-
+def _load_reconcile_candidates() -> tuple[list[dict], datetime]:
+    """동기 DB 초기화·stale 회수·후보 조회를 묶고 백오프 기준 시각도 반환."""
     db = get_db()
     now = datetime.now(timezone.utc)
 
@@ -259,10 +250,26 @@ async def reconcile_pending_archives(limit: int = 5) -> int:
         )
     except Exception as e:
         logger.warning(f"[archive] reconcile query failed: {e}")
-        return 0
+        return [], now
+
+    return resp.data or [], now
+
+
+async def reconcile_pending_archives(limit: int = 5) -> int:
+    """임계값을 넘겼지만 박제되지 않은(또는 실패한) 글을 백오프 후 재시도.
+    tracker 백그라운드 루프가 주기적으로 호출. 실제 재시도한 글 수 반환.
+
+    '사라지기 전에 박제' 미션의 안전망: 일시 장애(uploader 다운/타임아웃/잔고부족)로
+    실패한 박제가 영영 누락되지 않게 한다."""
+    from services.threshold import gather_story_signals  # 순환 import 회피
+
+    if not has_configured_key():
+        return 0  # 서명키 없으면 박제 자체를 안 하므로 sweeper 도 무의미
+
+    rows, now = await asyncio.to_thread(_load_reconcile_candidates)
 
     retried = 0
-    for row in resp.data or []:
+    for row in rows:
         if retried >= limit:
             break
         attempts = row.get("archive_attempts") or 0
