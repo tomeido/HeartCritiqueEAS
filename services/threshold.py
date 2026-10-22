@@ -10,6 +10,7 @@
   normal : 그 외 (none / low / medium gap)
 """
 
+import asyncio
 import os
 import time
 from datetime import datetime, timedelta, timezone
@@ -258,7 +259,7 @@ async def maybe_archive_now(story_id: str) -> bool:
     """현재 vote_count 가 effective threshold 이상이면 즉시 박제 트리거.
     삭제된 출처가 새로 발견되어 임계값이 낮아지는 순간에 호출하면 자동 박제 흐름.
     이미 박제됐거나 투표 부족이면 False."""
-    sig = gather_story_signals(story_id)
+    sig = await asyncio.to_thread(gather_story_signals, story_id)
     if not sig or sig.get("archived"):
         return False
     if sig["vote_count"] < sig["threshold"]:
