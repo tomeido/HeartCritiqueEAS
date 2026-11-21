@@ -3,7 +3,10 @@
 import asyncio
 import hashlib
 import json
+import os
 from pathlib import Path
+import stat
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -43,6 +46,11 @@ def manifest(root, result):
     return path, json.loads(path.read_bytes())
 
 
+def stored_files(root):
+    return {path.relative_to(root): path.read_bytes()
+            for path in root.rglob("*") if path.is_file()}
+
+
 def test_immutable_capture_restores_exact_html_images_and_offline(tmp_path):
     first = preserve(tmp_path)
     second = preserve(tmp_path)
@@ -68,6 +76,78 @@ def test_immutable_capture_restores_exact_html_images_and_offline(tmp_path):
     restored = tmp_path.parent / (tmp_path.name + "-restored")
     shutil.copytree(tmp_path, restored)
     assert p.verify_capture(first["manifest_path"], first["manifest_sha256"], restored)["valid"]
+
+
+def test_capture_syncs_files_and_staging_before_rename(tmp_path, monkeypatch):
+    events = []
+    original_fsync, original_rename = os.fsync, os.rename
+
+    def fsync(fd):
+        metadata = os.fstat(fd)
+        original_fsync(fd)
+        events.append(("sync", metadata))
+
+    def rename(source, destination):
+        events.append(("rename", Path(source)))
+        original_rename(source, destination)
+
+    monkeypatch.setattr(p.os, "fsync", fsync)
+    monkeypatch.setattr(p.os, "rename", rename)
+    result = preserve(tmp_path)
+    path, _ = manifest(tmp_path, result)
+    version = path.parent
+    rename_index = next(i for i, event in enumerate(events) if event[0] == "rename")
+    assert events[rename_index][1].name.startswith(".pending-")
+    before, after = events[:rename_index], events[rename_index + 1:]
+    # Each saved file is flushed, then its directory entries, before publication.
+    assert all(kind == "sync" and stat.S_ISREG(metadata.st_mode)
+               for kind, metadata in before[:-1])
+    assert {metadata.st_ino for _, metadata in before[:-1]} == {
+        entry.stat().st_ino for entry in version.iterdir()
+    }
+    assert before[-1][0] == "sync"
+    assert stat.S_ISDIR(before[-1][1].st_mode)
+    assert before[-1][1].st_ino == version.stat().st_ino
+    # The renamed entry is flushed in its parent before success is returned.
+    assert len(after) == 1 and after[0][0] == "sync"
+    assert stat.S_ISDIR(after[0][1].st_mode)
+    assert after[0][1].st_ino == version.parent.stat().st_ino
+    assert p.verify_capture(result["manifest_path"], result["manifest_sha256"], tmp_path)["valid"]
+
+
+def test_staging_sync_failure_preserves_original_and_allows_retry(tmp_path, monkeypatch):
+    first = preserve(tmp_path)
+    before = stored_files(tmp_path)
+    original_fsync, original_rename = os.fsync, os.rename
+    failed_fds, renames = [], []
+
+    def fail_directory_sync(fd):
+        if stat.S_ISDIR(os.fstat(fd).st_mode):
+            failed_fds.append(fd)
+            raise OSError("fixture: directory sync failed")
+        original_fsync(fd)
+
+    def rename(source, destination):
+        renames.append((source, destination))
+        original_rename(source, destination)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(p.os, "fsync", fail_directory_sync)
+        patch.setattr(p.os, "rename", rename)
+        with pytest.raises(OSError, match="directory sync failed"):
+            preserve(tmp_path)
+
+    assert len(failed_fds) == 1
+    with pytest.raises(OSError):
+        os.fstat(failed_fds[0])  # The failing directory descriptor must be closed.
+    assert not renames
+    assert stored_files(tmp_path) == before
+    assert not list(tmp_path.rglob(".pending-*"))
+    assert p.verify_capture(first["manifest_path"], first["manifest_sha256"], tmp_path)["valid"]
+    retry = preserve(tmp_path)
+    assert retry["manifest_path"] != first["manifest_path"]
+    assert len(list(tmp_path.rglob("manifest.json"))) == 2
+    assert p.verify_capture(retry["manifest_path"], retry["manifest_sha256"], tmp_path)["valid"]
 
 
 def test_integrity_detects_modified_object_and_manifest(tmp_path):
@@ -169,14 +249,79 @@ def test_historical_capture_does_not_fetch_todays_images(tmp_path):
     assert result["state"] == "partial"
 
 
+def test_store_bytes_counts_nested_files_and_pending_with_existing_symlink_rules(tmp_path):
+    root = tmp_path / "captures"
+    files = {
+        ".write.lock": b"lock",
+        "versions/article/first/original.bin": b"original bytes",
+        "versions/article/first/manifest.json": b"{}",
+        "versions/article/.pending-interrupted/original.bin": b"partial write",
+        "versions/another/second/index.html": b"offline page",
+    }
+    for name, content in files.items():
+        path = root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(content)
+    (root / "empty").mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    linked_content = b"file symlink target"
+    (outside / "linked.bin").write_bytes(linked_content)
+    (outside / "unrelated.bin").write_bytes(b"must not traverse this directory")
+    (root / "linked.bin").symlink_to(outside / "linked.bin")
+    (root / "directory-link").symlink_to(outside, target_is_directory=True)
+    (root / "dangling-link").symlink_to(outside / "missing.bin")
+
+    assert p._store_bytes(root) == sum(map(len, files.values())) + len(linked_content)
+
+
 def test_storage_budget_refuses_new_capture_preserves_old(tmp_path, monkeypatch):
     first = preserve(tmp_path)
-    monkeypatch.setattr(p, "MAX_STORE_BYTES", 1)
+    before = stored_files(tmp_path)
+    used = sum(map(len, before.values()))
+    # A single capture fits, but existing files leave too little for another.
+    # This must fail even when MAX_STORE_BYTES exceeds the new capture's size.
+    monkeypatch.setattr(p, "MAX_STORE_BYTES", used + used // 2)
     with pytest.raises(OSError, match="capture_store_full"):
         preserve(tmp_path)
+    assert stored_files(tmp_path) == before
     assert p.verify_capture(first["manifest_path"], first["manifest_sha256"], tmp_path)["valid"]
     assert len(list(tmp_path.rglob("manifest.json"))) == 1
     assert not list(tmp_path.rglob(".pending-*"))
+
+
+def test_disk_reserve_refuses_new_capture_preserves_old(tmp_path, monkeypatch):
+    first = preserve(tmp_path)
+    before = stored_files(tmp_path)
+    capture_bytes = sum(map(len, before.values()))
+    reserve = 4096
+    monkeypatch.setattr(p, "MIN_FREE_BYTES", reserve)
+    # Free space already exceeds the reserve; writing the capture would cross it.
+    monkeypatch.setattr(p.shutil, "disk_usage", lambda _: SimpleNamespace(
+        free=reserve + capture_bytes // 2,
+    ))
+    with pytest.raises(OSError, match="capture_disk_reserve"):
+        preserve(tmp_path)
+    assert stored_files(tmp_path) == before
+    assert p.verify_capture(first["manifest_path"], first["manifest_sha256"], tmp_path)["valid"]
+    assert len(list(tmp_path.rglob("manifest.json"))) == 1
+    assert not list(tmp_path.rglob(".pending-*"))
+
+
+def test_unreadable_store_refuses_capture_preserves_old(tmp_path, monkeypatch):
+    first = preserve(tmp_path)
+    before = stored_files(tmp_path)
+
+    def unreadable(_):
+        raise PermissionError("fixture: capture directory unreadable")
+
+    # An unreadable subtree cannot be treated as empty or excluded from usage.
+    with monkeypatch.context() as patch:
+        patch.setattr(p.os, "scandir", unreadable)
+        with pytest.raises(PermissionError, match="capture directory unreadable"):
+            preserve(tmp_path)
+    assert stored_files(tmp_path) == before
+    assert p.verify_capture(first["manifest_path"], first["manifest_sha256"], tmp_path)["valid"]
 
 
 def test_truncated_html_never_complete_and_credentials_are_redacted(tmp_path):

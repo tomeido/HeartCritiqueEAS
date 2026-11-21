@@ -1,36 +1,54 @@
 """SSRF URL 검증 + 레이트리미터 회귀 테스트.
 
-literal IP / 차단 호스트명 / 스킴 거부는 DNS 없이 검증되므로 오프라인에서도 동작.
+literal IP의 resolver 결과를 fixture로 고정해 실제 DNS 없이 SSRF 판단을 검증한다.
 """
+
+import ipaddress
+import socket
+
+import pytest
 
 import services.ratelimit as rl
 import services.tracker as tracker
 
 
-def test_ssrf_allows_public_ip():
-    # literal public IP → getaddrinfo 가 그대로 반환(네트워크 불필요)
+@pytest.fixture
+def literal_ip_dns(monkeypatch):
+    def resolve(host, port):
+        address = ipaddress.ip_address(host)
+        family = socket.AF_INET if address.version == 4 else socket.AF_INET6
+        sockaddr = (str(address), 0) if address.version == 4 else (str(address), 0, 0, 0)
+        return [(family, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", sockaddr)]
+
+    monkeypatch.setattr(tracker.socket, "getaddrinfo", resolve)
+
+
+def test_ssrf_allows_public_ip(literal_ip_dns):
     # 반환은 (safe, reason, pinned_ip) — DNS rebinding 방어용으로 '연결할 IP'를 핀한다.
-    ok, _why, ip = tracker._is_safe_url("http://8.8.8.8/path")
+    ok, why, ip = tracker._is_safe_url("http://8.8.8.8/path")
     assert ok is True
+    assert why == ""
     # 검증한 그 IP 를 그대로 핀해 돌려줘야 호출부가 재resolve 없이 직접 연결한다.
     assert ip == "8.8.8.8"
 
 
-def test_ssrf_blocks_internal_and_bad_schemes():
+def test_ssrf_blocks_internal_and_bad_schemes(literal_ip_dns):
     blocked = [
-        "http://127.0.0.1/",        # loopback
-        "http://localhost/",        # 차단 호스트명
-        "http://uploader:3000/up",  # 내부 서비스
-        "http://10.0.0.1/",         # 사설
-        "http://169.254.169.254/",  # 링크로컬(메타데이터)
-        "http://[::1]/",            # IPv6 loopback
-        "file:///etc/passwd",       # 스킴
-        "ftp://x/",                 # 스킴
-        "javascript:alert(1)",      # 스킴
+        ("http://127.0.0.1/", "blocked_ip:127.0.0.1"),
+        ("http://localhost/", "internal_host"),
+        ("http://uploader:3000/up", "internal_host"),
+        ("http://10.0.0.1/", "blocked_ip:10.0.0.1"),
+        ("http://169.254.169.254/", "blocked_ip:169.254.169.254"),
+        ("http://[::1]/", "blocked_ip:::1"),
+        ("file:///etc/passwd", "scheme:file"),
+        ("ftp://x/", "scheme:ftp"),
+        ("javascript:alert(1)", "scheme:javascript"),
     ]
-    for url in blocked:
-        ok, _why, ip = tracker._is_safe_url(url)
+    for url, expected_reason in blocked:
+        ok, why, ip = tracker._is_safe_url(url)
         assert ok is False, f"{url} should be blocked"
+        # DNS 차단 때문에 dns_fail이 나도 이 테스트가 통과하는 것을 막는다.
+        assert why == expected_reason, url
         assert ip == "", f"{url} blocked → no pinned IP"
 
 

@@ -2,7 +2,7 @@
 
 두 층을 고정한다:
   1. 파이썬 폴백(PyPipeline)이 기존 tracker 동작(가시텍스트 추출·패턴 스캔)과 동일
-  2. hc_native 가 설치된 환경(Docker)에선 Rust 파이프라인이 파이썬과 결과 동일
+  2. hc_native 휠이 설치된 환경(CI/Docker)에선 Rust 파이프라인이 파이썬과 결과 동일
      (미설치 샌드박스에선 해당 테스트만 건너뜀 — 폴백 계약은 항상 검증)
 """
 
@@ -10,6 +10,8 @@ import random
 import re
 import sys
 from pathlib import Path
+
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -33,7 +35,7 @@ def _rust_pipe():
     try:
         import hc_native
     except ImportError:
-        return None
+        pytest.skip("hc_native 미설치 — Rust 패리티 미검증")
     return nativetext.RustPipeline(
         hc_native, DELETION_PATTERNS.pattern, BLOCKED_PATTERNS.pattern,
         BOT_CHALLENGE_PATTERNS.pattern,
@@ -149,11 +151,8 @@ def test_tracker_wired_to_pipeline():
 
 
 def test_rust_parity_if_available():
-    """hc_native 설치 환경(Docker): Rust 결과 == 파이썬 결과 (완전 일치)."""
+    """hc_native 휠 설치 환경: Rust 결과 == 파이썬 결과 (완전 일치)."""
     r = _rust_pipe()
-    if r is None:
-        print("  (hc_native 미설치 — Rust 패리티는 Docker 이미지에서 검증)")
-        return
     p = _py_pipe()
     for html, *_ in FIXTURES + TRUNCATED_FIXTURES:
         pv, rv = p.visible_text(html), r.visible_text(html)
@@ -165,8 +164,6 @@ def test_rust_parity_if_available():
 def test_rust_parity_fuzz_if_available():
     """무작위 합성 페이지 200개에서 추출/스캔 완전 일치."""
     r = _rust_pipe()
-    if r is None:
-        return
     p = _py_pipe()
     rng = random.Random(7)
     words = ("삭제된 글 게시물 로그인 열람 회원 전용 보안 시스템 잠시 기다리 자동 "

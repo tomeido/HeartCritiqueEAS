@@ -361,19 +361,65 @@ node index.js
 로컬에서 단위 테스트를 수행하여 로직(서명 검증, 임계값 계산, Wayback 백오프, 로컬 DB 계약, Rust 패리티 등)의 안정성을 검증할 수 있습니다.
 
 ```bash
-pip install -r requirements-dev.txt
-pytest
+python -m pip install -r requirements-dev.txt
+python -m pytest -q
 ```
 
 `pytest.ini`는 단위 테스트 경로를 `tests/`로 제한하여 운영 `data/`와 로컬 연구 파일을 탐색하지 않습니다.
+또한 [pytest-socket](https://github.com/miketheman/pytest-socket)의
+`--disable-socket --allow-unix-socket`을 기본 적용하여 테스트 모듈 수집과 실행 중 Python의
+TCP/UDP 소켓 생성과 `getaddrinfo`·`gethostbyname` 조회를 차단합니다. asyncio 내부 통신에 필요한 Unix 소켓은
+허용하며, HTTP·DNS 응답은 fixture/mock으로 제공합니다.
+`tests/conftest.py`의 수집 훅은 `--collect-only`에도 차단을 적용하고 수집 종료·오류 시
+원래 소켓 함수를 복원합니다. 테스트별 marker/fixture와 `--allow-hosts` 예외는 실행 단계에만
+적용됩니다. `--force-enable-socket`이나 `--disable-socket` 기본 옵션 제거는 수집 차단도 해제합니다.
+`tests/test_offline_ci.py`는 실제 하위 pytest에서 수집 시 차단·복원과 asyncio 실행을 검증합니다.
+이 설정은 초기 플러그인·conftest 로딩과 세션 시작 훅, 별도 외부 프로세스·네이티브 라이브러리까지
+격리하는 방화벽은 아닙니다.
 
-- `tests/test_localdb.py` — SQLite 로컬 백엔드의 supabase-py 호환 계약(에러코드·필터·정렬·RPC) 고정
-- `tests/test_nativetext.py` — Rust 텍스트 파이프라인과 파이썬 폴백의 결과 완전 일치(픽스처+퍼즈 200케이스). 로컬에 `hc_native`가 없으면 Rust 쪽 패리티는 자동 건너뛰므로, 완전 검증은 휠이 설치된 Docker 이미지 안에서 실행합니다:
-  ```bash
-  docker compose build app
-  docker run --rm -v ./tests:/app/tests:ro heartcritiqueeas-app \
-    sh -c "pip install -q pytest && python -m pytest -q tests/test_nativetext.py"
-  ```
+`tests/conftest.py`는 앱을 import하기 전에 `.env` 로딩을 끄고, 상속된 DB·인증·외부 서비스
+설정을 테스트용으로 덮어씁니다. 기본 DB와 Witness DB는 메모리를 사용하고, 게스트 인증은
+고정된 테스트 값을 사용하며 서명키·외부 서비스 키와 백그라운드 작업은 비활성화합니다.
+따라서 일반 `python -m pytest -q`에도 이 격리가 적용됩니다. dotenv 차단을 지원하는
+`python-dotenv>=1.2`는 개발 의존성으로 지정합니다. 개별 테스트는 fixture/monkeypatch로
+필요한 설정을 바꿀 수 있으며, `NATIVE_TEXT_ENABLED`는 보존해 비활성화된 native 검증이
+필수 CI에서 실패하도록 합니다.
+`tests/test_test_environment.py`는 빈 환경과 합성 설정을 주입한 하위 pytest에서 수집 단계부터 이 동작을 검증합니다.
+
+- `tests/test_localdb.py` — SQLite·Turso 로컬 백엔드의 supabase-py 호환 계약(에러코드·필터·정렬·RPC) 고정. Turso가 없으면 해당 엔진 테스트는 `skipped`로 표시됩니다.
+- `tests/test_nativetext.py` — Rust 텍스트 파이프라인과 파이썬 폴백의 결과 완전 일치(픽스처+퍼즈 200케이스). `hc_native`가 없으면 Rust 패리티 테스트는 `skipped`로 표시됩니다.
+
+### 외부 서비스 없이 CI 재현
+
+[기본 CI](.github/workflows/unit.yml)는 push·pull request마다 Python 3.12에서
+네이티브 wheel을 빌드·설치하고 전체 단위 테스트를 실행합니다. 별도 Node 22 작업은
+업로더의 문법만 검사합니다. 실제 Supabase·LLM·업로드나 저장소 secrets는 필요하지
+않으며, DB·HTTP는 메모리/임시 fixture와 mock으로 검증합니다.
+
+Python 3.12, Rust 1.96.1(`rustup`), Node 22가 준비된 환경에서:
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements-dev.txt 'maturin>=1.5,<2'
+RUSTUP_TOOLCHAIN=1.96.1 .venv/bin/python -m maturin build \
+  --locked --release --manifest-path native/Cargo.toml --out native/target/wheels
+.venv/bin/python -m pip install --force-reinstall native/target/wheels/*.whl
+.venv/bin/python -m pip check
+env -i PATH="$PATH" PYTHON_DOTENV_DISABLED=1 \
+  DB_BACKEND=local LOCAL_DB_PATH=:memory: GUEST_TOKEN_SECRET=ci-test-secret \
+  AGENT_PRIVATE_KEY= NATIVE_TEXT_ENABLED=true TRACKER_ENABLED=false \
+  AUTO_HUNT_ENABLED=false STORY_CLEANUP_ENABLED=false \
+  .venv/bin/python -m pytest -q --require-native-backends
+node --check uploader/index.js
+```
+
+`--require-native-backends`는 `hc_native`·Turso 로딩과 실제 백엔드 선택을 확인하여
+미설치·로드 실패·폴백을 실패로 처리합니다. 테스트 실행 중 skip뿐 아니라 모듈 수집
+중 skip도 실패로 처리하므로, 다른 테스트가 통과해도 생략된 필수 검증을 숨길 수 없습니다.
+`tests/test_required_backends.py`는 두 skip 경로를 실제 pytest 종료 코드로 검증합니다.
+필수 검증을 건너뛴 결과를 성공으로 보고하지 않도록 CI에서 이 옵션을 항상 사용합니다.
+위 재현 명령은 테스트 공통 격리에 더해 상속 환경 전체를 비워 기타 로컬 튜닝 설정도 제외합니다.
+Node 문법 검사는 npm 설치나 업로더 실행이 필요하지 않으며, 브라우저 UI 검증은 포함하지 않습니다.
 
 ---
 

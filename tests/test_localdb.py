@@ -5,7 +5,7 @@ representation 반환, APIError 코드(23505/23503/42703/PGRST204/PGRST202),
 or_ 중첩 and()/not.in 파싱, PG NULLS 정렬 기본값, count/head, upsert, RPC, 게스트 인증.
 
 두 엔진 — sqlite3(C stdlib)와 pyturso(Rust, 설치된 경우) — 를 파라미터라이즈로 돌려
-계약 패리티를 고정한다. pyturso 미설치 환경에선 sqlite3 만 검증한다.
+계약 패리티를 고정한다. pyturso 미설치 환경에선 Turso 검증을 명시적으로 건너뛴다.
 """
 
 import os
@@ -22,13 +22,11 @@ from services import localdb  # noqa: E402
 from services.dberrors import APIError  # noqa: E402
 from services.localdb import LocalClient  # noqa: E402
 
-ENGINES = ["sqlite"]
-if localdb.resolve_engine("turso") == "turso":  # pyturso 설치 시에만 추가
-    ENGINES.append("turso")
 
-
-@pytest.fixture(params=ENGINES)
+@pytest.fixture(params=["sqlite", "turso"])
 def db(request) -> LocalClient:
+    if request.param == "turso" and localdb.resolve_engine("turso") != "turso":
+        pytest.skip("pyturso 미설치 또는 로드 실패 — Turso 계약 미검증")
     client = LocalClient(":memory:", engine=request.param)
     # 요청한 엔진이 조용히 폴백으로 뭉개지면 패리티 검증이 무의미해진다
     assert client.engine == request.param

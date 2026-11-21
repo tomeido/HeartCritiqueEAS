@@ -14,6 +14,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import stat
 import tempfile
 import uuid
 from datetime import datetime, timezone
@@ -195,6 +196,41 @@ def _write_file(path: Path, content: bytes) -> None:
         os.fsync(output.fileno())
 
 
+def _fsync_directory(path: Path) -> None:
+    """디렉터리 엔트리를 동기화하고 실패 시에도 파일 기술자를 닫는다."""
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def _store_bytes(root: Path) -> int:
+    """Count stored files with one metadata lookup per regular file.
+
+    This is still an O(n) scan on every append, including leftover staging
+    files. Directory symlinks are not traversed; file symlinks count their
+    targets, as in the previous Path-based scan.
+    """
+    total = 0
+    pending = [root]
+    while pending:
+        with os.scandir(pending.pop()) as entries:
+            for entry in entries:
+                if entry.is_dir(follow_symlinks=False):
+                    pending.append(entry.path)
+                    continue
+                try:
+                    metadata = entry.stat()
+                except FileNotFoundError:
+                    if entry.is_symlink():  # A dangling link has no stored bytes.
+                        continue
+                    raise
+                if stat.S_ISREG(metadata.st_mode):
+                    total += metadata.st_size
+    return total
+
+
 def _commit(root: Path, capture: dict, manifest: dict, objects: dict[str, bytes]) -> dict:
     root.mkdir(parents=True, exist_ok=True, mode=0o700)
     os.chmod(root, 0o700)
@@ -206,7 +242,7 @@ def _commit(root: Path, capture: dict, manifest: dict, objects: dict[str, bytes]
         offline = _offline_html(manifest, capture.get("body_text") or "")
         manifest["offline"] = {"path": "index.html", "bytes": len(offline), "sha256": _sha(offline)}
         encoded = json.dumps(manifest, ensure_ascii=False, sort_keys=True, indent=2).encode()
-        used = sum(path.stat().st_size for path in root.rglob("*") if path.is_file())
+        used = _store_bytes(root)
         required = sum(len(value) for value in objects.values()) + len(offline) + len(encoded)
         if used + required > MAX_STORE_BYTES:
             raise OSError("capture_store_full")
@@ -222,13 +258,11 @@ def _commit(root: Path, capture: dict, manifest: dict, objects: dict[str, bytes]
                 _write_file(staging / name, payload)
             _write_file(staging / "index.html", offline)
             _write_file(staging / "manifest.json", encoded)
+            # 파일 내용뿐 아니라 이름도 동기화한 뒤 완성된 버전으로 공개한다.
+            _fsync_directory(staging)
             final = parent / version
             os.rename(staging, final)
-            fd = os.open(parent, os.O_RDONLY)
-            try:
-                os.fsync(fd)
-            finally:
-                os.close(fd)
+            _fsync_directory(parent)
         except BaseException:
             shutil.rmtree(staging, ignore_errors=True)
             raise
