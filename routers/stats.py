@@ -37,7 +37,8 @@ _ts_lock = threading.Lock()
 @router.get("/sources")
 async def get_sources():
     """수집 대상·보류 사유·최근 폴링 상태. 원문/DB 조회 없는 가벼운 공개 목록."""
-    return get_sources_status()
+    from services.capture_storage_status import snapshot
+    return {**get_sources_status(), "storage": snapshot()}
 
 
 def _count(table: str, build=None) -> int | None:

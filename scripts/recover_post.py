@@ -31,8 +31,11 @@ def main():
     parser.add_argument("--before", help="삭제 관측 시각: YYYYMMDDhhmmss 또는 ISO UTC")
     parser.add_argument("--commoncrawl-indexes", type=int, default=3, choices=range(0, 6))
     parser.add_argument("--save", type=int, metavar="INDEX", help="후보 번호를 검증 후 비공개 저장")
-    parser.add_argument("--directory", default="data/recovered", help="비공개 복구 디렉터리")
+    parser.add_argument("--directory", help="명시적으로 로컬 복구 디렉터리에 저장")
     args = parser.parse_args()
+    from services import drive_store
+    if args.directory is None and not drive_store.configured():
+        args.directory = "data/recovered"
     try:
         print(json.dumps(asyncio.run(run(args)), ensure_ascii=False, indent=2))
     except Exception as e:

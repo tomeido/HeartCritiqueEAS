@@ -130,10 +130,19 @@ async def main():
             state["payload"]["last_result"] = {
                 "discovered": 8, "captured": 2, "queue_pending": 37, "queue_retry": 9,
             }
+            state["payload"]["selection"] = {"selected_today": 17}
+            state["payload"]["storage"] = {
+                "backend": "drive", "ready": True, "used_bytes": 4608, "limit_bytes": 10**12,
+                "uploaded_bytes_today": 1024, "local_temp_bytes": 0,
+                "local_temp_limit_bytes": 128 * 1024**2, "legacy_local_bytes": 10 * 1024**3,
+            }
             await page.locator("#sources-refresh").click()
             await expect(page.locator("#sources-runtime")).to_contain_text("자동 수집 켜짐")
             await expect(page.locator("#sources-runtime")).to_contain_text("5분 간격")
             await expect(page.locator("#sources-runtime")).to_contain_text("신규 캡처 2건")
+            await expect(page.locator("#sources-storage")).to_contain_text("선정 17건")
+            await expect(page.locator("#sources-storage")).to_contain_text("로컬 임시 파일 0 B / 128.0 MiB")
+            await expect(page.locator("#sources-storage")).to_contain_text("기존 로컬 보존본 10.00 GiB")
             await expect(page.locator("#sources-runtime")).to_contain_text("보존 대기 37건 · 재시도 9건")
             await expect(page.locator("#sources-message")).to_be_empty()
             print("PASS: fetch failure preserves clearly stale results; refresh recovers live schedule/results and persistent backlog")

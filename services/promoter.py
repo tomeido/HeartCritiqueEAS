@@ -164,6 +164,9 @@ def find_promotable(db, limit: int) -> list:
         # 승계해 '목격한 삭제만 임계값 인하' 게이트를 정당하게 통과시킨다.
         cols = ("id,url,title,body_text,volatility_score,hard_deleted_at,promotion_status"
                 ",captured_at,content_hash")
+        use_remote = _body_ref_supported(db)
+        if use_remote:
+            cols += ",body_ref"
         use_value = _value_col(db)
         if use_value:
             cols += ",value_score"
@@ -171,10 +174,13 @@ def find_promotable(db, limit: int) -> list:
             db.table("captured_posts")
             .select(cols)
             .not_.is_("hard_deleted_at", "null")
-            .not_.is_("body_text", "null")
             .is_("promoted_story_id", "null")
             .is_("promotion_status", "null")   # 미처리만(pending_review/blocked_pii/skipped 제외)
         )
+        if use_remote:
+            q = q.or_("body_text.not.is.null,body_ref.not.is.null")
+        else:
+            q = q.not_.is_("body_text", "null")
         if PROMOTER_MIN_VOLATILITY > 0:
             q = q.gte("volatility_score", PROMOTER_MIN_VOLATILITY)
         if use_value:
@@ -189,6 +195,18 @@ def find_promotable(db, limit: int) -> list:
     except Exception as e:
         logger.warning(f"[promoter] 후보 조회 실패: {e}")
         return []
+
+
+def _body_ref_supported(db) -> bool:
+    """Older Supabase deployments can continue promoting inline bodies."""
+    from services.tracker import _is_missing_column_error
+    try:
+        db.table("captured_posts").select("body_ref").limit(1).execute()
+        return True
+    except Exception as exc:
+        if _is_missing_column_error(exc, "body_ref"):
+            return False
+        raise
 
 
 def _link_existing(db, captured_id: str, origin_url: str) -> Optional[str]:
@@ -214,6 +232,15 @@ def promote_one(db, row: dict, *, auto: bool = True,
     url = row["url"]
     title = row.get("title")
     body = row.get("body_text") or ""
+    if not body and row.get("body_ref"):
+        from services.capture_bundles import load_body
+        try:
+            body = load_body(row, db=db)
+        except Exception as exc:
+            logger.warning("[promoter] 원격 본문 복원 실패, 다음 주기 재시도: %s", type(exc).__name__)
+            return None
+    if not (body or "").strip():
+        return None
 
     # 1) PII 게이트(원본 본문). 구조적 식별자 검출 시 자동 승격 차단 → 수동 검토.
     scan = pii_scan(body)
@@ -340,6 +367,8 @@ async def promote_captured_url(url: str, force_category: Optional[str] = None) -
     try:
         cols = ("id,url,title,body_text,volatility_score,hard_deleted_at"
                 ",promotion_status,captured_at,content_hash")
+        if _body_ref_supported(db):
+            cols += ",body_ref"
         if _value_col(db):
             cols += ",value_score"   # 수동 승격도 가치 점수 승계(012) 대상
         resp = (db.table("captured_posts")
@@ -350,7 +379,7 @@ async def promote_captured_url(url: str, force_category: Optional[str] = None) -
     if not resp.data:
         return {"ok": False, "reason": "captured 글 없음"}
     row = resp.data[0]
-    if not (row.get("body_text") or "").strip():
+    if not (row.get("body_text") or "").strip() and not row.get("body_ref"):
         return {"ok": False, "reason": "본문 없음(살아있을 때 캡처 안 됨) — 승격 불가"}
     # 수동 경로: auto=False 라 critique 도 진행(단 PII 게이트는 그대로 유지).
     fc = force_category if force_category in ("kindness", "critique") else None

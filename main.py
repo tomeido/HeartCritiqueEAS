@@ -91,6 +91,13 @@ async def lifespan(app: FastAPI):
         tasks.append(asyncio.create_task(cleanup_loop(), name="cleanup"))
     if COLLECTOR_ENABLED:
         tasks.append(asyncio.create_task(collector_loop(), name="collector"))
+    from services import capture_storage_status, drive_store
+    if drive_store.configured():
+        tasks.append(asyncio.create_task(capture_storage_status.measure_legacy_storage(),
+                                         name="capture_storage"))
+        if os.environ.get("CAPTURE_MIGRATE_ON_CONNECT", "").lower() == "true":
+            from scripts.migrate_captures_to_drive import background_loop as migrate_captures
+            tasks.append(asyncio.create_task(migrate_captures(), name="capture_migration"))
     if PROMOTER_ENABLED:
         tasks.append(asyncio.create_task(promoter_loop(), name="promoter"))
     for t in tasks:
@@ -135,6 +142,9 @@ async def health(request: Request):
     all_alive = True
     for t in tasks:
         if t.done():
+            if t.get_name() == "capture_migration" and not t.cancelled() and t.exception() is None:
+                bg[t.get_name()] = "complete"
+                continue
             all_alive = False
             if t.cancelled():
                 bg[t.get_name()] = "cancelled"

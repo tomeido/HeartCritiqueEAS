@@ -61,7 +61,7 @@ COMMUNITY_SOURCES = [
             "https://www.82cook.com/entiz/enti.php?bn=15", "cook82"),
     _source("fmkorea-best", "에펨코리아", "fmkorea.com", "포텐 터짐",
             "https://www.fmkorea.com/best", "fmkorea", enabled=False,
-            note="2026-09-26 robots.txt는 /best 목록을 허용하지만 정규 원문 /글번호 경로는 일반 수집기에 금지하여 보류했습니다."),
+            note="2026-11-21 공식 /best/글번호 원문 표본은 200 이후 430을 반환했습니다. 안정성과 보존 허용 범위 확인 전 자동 수집을 보류합니다."),
     _source("quasarzone-free", "퀘이사존", "quasarzone.com", "자유게시판",
             "https://quasarzone.com/bbs/qb_free", "quasarzone",
             note="2026-09-26 공개 목록·본문과 robots 허용 경로를 확인했습니다."),
@@ -239,12 +239,9 @@ def _article_url(parser, link):
         if path == "/entiz/read.php" and _one(query, "bn", "15") and no:
             return f"https://www.82cook.com/entiz/read.php?bn=15&num={no}"
     elif parser == "fmkorea" and _in_title(link, "h3", "title"):
-        match = re.fullmatch(r"/(?:best/)?([0-9]+)", path)
-        no = match[1] if match else None
-        if path == "/index.php" and _one(query, "mid", "best|best2"):
-            no = _one(query, "document_srl")
-        if no:
-            return f"https://www.fmkorea.com/{no}"
+        # Preserve only article links actually published under the allowed board.
+        if re.fullmatch(r"/best/[0-9]+", path):
+            return "https://www.fmkorea.com" + path
     elif parser == "inven" and "subject-link" in _classes(attrs):
         match = re.fullmatch(r"/board/webzine/2097/([0-9]+)", path)
         if match and _in_title(link, "div", "board-list"):

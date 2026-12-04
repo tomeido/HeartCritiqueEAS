@@ -1382,6 +1382,7 @@ summary:focus-visible, .list-item:focus-visible, .chip:focus-visible,
     <div class="dash-card">
       <p class="sources-intro">인기 사이트의 공개 게시판과 RSS를 확인합니다. 사이트별 수집 대상, 접근 상태와 최근 캡처 수를 살펴보세요.</p>
       <div class="sources-runtime" id="sources-runtime">목록을 열면 서버의 수집 설정과 마지막 확인 기록을 불러옵니다.</div>
+      <p class="sources-runtime" id="sources-storage" hidden></p>
       <div class="sources-toolbar">
         <div class="sources-search">
           <label for="sources-search">사이트 · 게시판 검색</label>
@@ -2272,9 +2273,42 @@ function sourceTime(value, fallback = '확인 전') {
   }))}</time>`;
 }
 
+function storageBytes(value) {
+  if (!Number.isFinite(value) || value < 0) return '확인 전';
+  if (value === 1e12) return '1 TB';
+  if (value >= 2 ** 30) return (value / 2 ** 30).toFixed(2) + ' GiB';
+  if (value >= 2 ** 20) return (value / 2 ** 20).toFixed(1) + ' MiB';
+  if (value >= 1024) return (value / 1024).toFixed(1) + ' KiB';
+  return value + ' B';
+}
+
+function renderCaptureStorage(data) {
+  const panel = document.getElementById('sources-storage');
+  const storage = data.storage;
+  panel.hidden = !storage || storage.backend !== 'drive';
+  if (panel.hidden) return;
+  const selected = data.selection?.selected_today;
+  const errors = {
+    drive_oauth_credentials_required: '운영 계정 연결 대기',
+    drive_oauth_refresh_failed: '운영 계정 재인증 필요',
+    drive_archive_full: '보존 공간 부족',
+    drive_account_full: '계정 저장 공간 부족'
+  };
+  const state = storage.ready ? '연결됨' : (errors[storage.last_error] || (storage.last_error ? '연결 확인 필요' : '첫 확인 대기'));
+  const lines = [
+    'Google Drive ' + state + ' · ' + storageBytes(storage.used_bytes) + ' / ' + storageBytes(storage.limit_bytes),
+    '오늘(UTC) 선정 ' + (Number.isFinite(selected) ? selected + '건' : '확인 전') + ' · 압축 업로드 ' + storageBytes(storage.uploaded_bytes_today),
+    '로컬 임시 파일 ' + storageBytes(storage.local_temp_bytes) + ' / ' + storageBytes(storage.local_temp_limit_bytes)
+  ];
+  if (storage.legacy_local_bytes !== 0) lines.push('기존 로컬 보존본 ' + storageBytes(storage.legacy_local_bytes));
+  if (storage.quota_warning) lines.push('Drive 보존 한도의 90% 이상을 사용했습니다.');
+  panel.textContent = lines.join('  ·  ');
+}
+
 function renderSources() {
   if (!sourcesSnapshot) return;
   const data = sourcesSnapshot;
+  renderCaptureStorage(data);
   const sources = data.sources;
   const enabledCount = sources.filter(source => source.enabled).length;
   const problemCount = sources.filter(sourceNeedsAttention).length;

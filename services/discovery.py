@@ -27,7 +27,8 @@ def enqueue(db, source: str, feed: str, items: list[dict]) -> int:
     return len(result.data or [])
 
 
-def ready(db, sources: list[str], limit: int, now: datetime | None = None) -> list[tuple[str, list[dict]]]:
+def ready(db, sources: list[str], limit: int, now: datetime | None = None, *,
+          rank_originals: bool = False) -> list[tuple[str, list[dict]]]:
     """Bounded per-source reads, sorted by durable last attempt for fair scheduling."""
     now = now or datetime.now(timezone.utc)
     ni = now.isoformat()
@@ -44,15 +45,52 @@ def ready(db, sources: list[str], limit: int, now: datetime | None = None) -> li
         latest = (db.table("discovery_queue").select("last_attempt_at")
                   .eq("source", source).not_.is_("last_attempt_at", "null")
                   .order("last_attempt_at", desc=True).limit(1).execute().data)
-        rows = (db.table("discovery_queue").select("*").eq("source", source)
-                .in_("status", ["queued", "retry", "capturing"])
-                .lte("next_attempt_at", ni)
-                .order("next_attempt_at").order("first_seen").order("priority", desc=True)
-                .limit(max(0, limit)).execute().data or [])
-        if rows:
-            groups.append((latest[0]["last_attempt_at"] if latest else "", source, rows))
+
+        def due():
+            return (db.table("discovery_queue").select("*").eq("source", source)
+                    .in_("status", ["queued", "retry", "capturing"])
+                    .lte("next_attempt_at", ni))
+
+        oldest = (due().order("next_attempt_at").order("first_seen").order("priority", desc=True)
+                  .limit(max(0, limit)).execute().data or [])
+        if not oldest:
+            continue
+        ranked = []
+        unexplored = []
+        if rank_originals:
+            recent = (now - timedelta(days=1)).isoformat()
+            ranked = (due().gte("first_seen", recent)
+                      .order("priority", desc=True).order("first_seen", desc=True)
+                      .limit(limit).execute().data or [])
+            unexplored = (due().is_("summary", "null").eq("attempts", 0)
+                          .order("first_seen", desc=True).order("id")
+                          .limit(limit).execute().data or [])
+        groups.append((latest[0]["last_attempt_at"] if latest else "", source, oldest, ranked, unexplored))
     groups.sort(key=lambda group: group[0])
-    return [(source, rows) for _, source, rows in groups]
+    ordered = []
+    for offset, (_, source, oldest, ranked, unexplored) in enumerate(groups):
+        if not rank_originals:
+            ordered.append((source, oldest))
+            continue
+        # Round-robin distributes these slots across sources, including when a
+        # source has only one turn. An old retry and a title-only candidate
+        # each get one opportunity in five if there are eligible candidates.
+        rows, used = [], set()
+        for index in range(limit):
+            slot = (int(now.timestamp() // 600) + offset + index * len(groups)) % 5
+            lane = ranked
+            if slot == 0:
+                lane = unexplored
+            elif slot == 1:
+                lane = oldest
+            row = next((r for pool in (lane, ranked, oldest, unexplored) for r in pool
+                        if r["id"] not in used), None)
+            if row is None:
+                break
+            used.add(row["id"])
+            rows.append(row)
+        ordered.append((source, rows))
+    return ordered
 
 
 def claim(db, row: dict, now: datetime | None = None) -> dict | None:
@@ -67,7 +105,8 @@ def claim(db, row: dict, now: datetime | None = None) -> dict | None:
     return claimed[0] if claimed else None
 
 
-def finish(db, row: dict, success: bool, now: datetime | None = None) -> None:
+def finish(db, row: dict, success: bool, now: datetime | None = None) -> bool:
+    """Finish the lease and return whether to pause the host for this cycle."""
     now = now or datetime.now(timezone.utc)
     status = "captured" if success else "retry"
     reason = None
@@ -79,10 +118,11 @@ def finish(db, row: dict, success: bool, now: datetime | None = None) -> None:
             status = "captured"
         elif captured and captured[0]["status"] == "deleted" and captured[0]["http_code"] in (404, 410):
             status = "deleted"
-        elif captured and captured[0]["status"] == "deleted":
-            # A soft-deleted individual post remains retryable, but is not a
-            # host outage: it must not stall other live posts in this source.
+        elif captured and (captured[0]["status"] == "deleted"
+                           or captured[0].get("reason") == "image-only article media unavailable"):
+            # A soft deletion or missing photo is specific to this post.
             cooldown = False
+        cooldown = cooldown and status == "retry"
         reason = captured[0].get("reason") if captured else "capture failed"
     delay = min(RETRY_MAX_SEC, RETRY_BASE_SEC * 2 ** min(max(0, row["attempts"] - 1), 16))
     (db.table("discovery_queue").update({
@@ -91,6 +131,7 @@ def finish(db, row: dict, success: bool, now: datetime | None = None) -> None:
                             if status == "retry" else None),
     }).eq("id", row["id"]).eq("status", "capturing")
         .eq("attempts", row["attempts"]).execute())
+    return cooldown
 
 
 def resolve(db, url: str, status: str) -> None:
@@ -100,6 +141,14 @@ def resolve(db, url: str, status: str) -> None:
     (db.table("discovery_queue").update({
         "status": status, "next_attempt_at": None, "last_error": None,
     }).eq("url", url).in_("status", ["queued", "retry", "capturing"]).execute())
+
+
+def defer_storage(db, row: dict) -> None:
+    """A shared destination outage must not impose a source-wide cooldown."""
+    (db.table("discovery_queue").update({
+        "status": "retry", "cooldown": False, "last_error": "archive storage unavailable",
+        "next_attempt_at": (datetime.now(timezone.utc) + timedelta(seconds=RETRY_BASE_SEC)).isoformat(),
+    }).eq("id", row["id"]).eq("status", "capturing").eq("attempts", row["attempts"]).execute())
 
 
 def summary(db) -> dict:

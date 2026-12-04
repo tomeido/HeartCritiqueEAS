@@ -57,6 +57,15 @@ def test_insert_returns_representation_and_json_roundtrip(db):
     assert got.data[0]["from_capture"] is False      # bool 역변환
 
 
+def test_negated_null_filter_can_use_archive_partial_index(db):
+    query = db.table("captured_posts").eq("capture_manifest_path", "archive/manifest.json")
+    query.not_.is_("capture_manifest_path", "null")
+    where, params = query._where_sql()
+    plan = db._conn.execute("EXPLAIN QUERY PLAN SELECT capture_manifest_sha256 FROM captured_posts"
+                            + where + " LIMIT 2", params).fetchall()
+    assert any("idx_captured_manifest" in row[3] for row in plan)
+
+
 def test_vote_unique_and_fk_error_codes(db):
     s = _mk_story(db)
     uid = "11111111-1111-4111-8111-111111111111"

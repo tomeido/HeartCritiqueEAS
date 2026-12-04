@@ -36,6 +36,7 @@ os.environ.update({
     "AUTO_HUNT_ENABLED": "false",
     "STORY_CLEANUP_ENABLED": "false",
     "COLLECTOR_ENABLED": "false",
+    "CAPTURE_BACKEND": "local",
     "PROMOTER_ENABLED": "false",
     "WAYBACK_ENABLED": "false",
     "PROXY_FETCH_ENABLED": "false",

@@ -25,7 +25,7 @@ CASES = [
     ("cook82", '<td class="title">{anchor}</td>',
      "read.php?bn=15&num=123&page=2", "https://www.82cook.com/entiz/read.php?bn=15&num=123"),
     ("fmkorea", '<h3 class="title" data-title-ellipsis="true">{anchor}</h3>',
-     "/best/123?page=2", "https://www.fmkorea.com/123"),
+     "/best/123?page=2", "https://www.fmkorea.com/best/123"),
     ("inven", '<div class="board-list"><td class="subject">{anchor}</td></div>',
      "/board/webzine/2097/123?p=2", "https://www.inven.co.kr/board/webzine/2097/123"),
     ("ruliweb", '<table class="board_list_table"><tr class="mode_list"><td class="subject">{anchor}</td></tr></table>',
@@ -107,15 +107,16 @@ def test_82cook_notices_and_sidebar_do_not_mix_with_free_board():
     assert parse_html_source("cook82", html.encode()) == []
 
 
-def test_fmkorea_query_permalink_dedup_and_comment_decoration():
+def test_fmkorea_only_uses_published_best_path_and_strips_comment_decoration():
     html = '<h3 class="title"><a href="/index.php?mid=best2&amp;document_srl=123&amp;sort_index=pop">'
-    html += '소식 <span class="reply_count">[100]</span></a></h3>'
-    html += '<h3 class="title"><a href="/best/123">중복</a></h3>'
+    html += '다른 경로</a></h3>'
+    html += '<h3 class="title"><a href="/123">차단 경로</a></h3>'
+    html += '<h3 class="title"><a href="/best/123">소식 <span class="reply_count">[100]</span></a></h3>'
     html += '<a class="pc_voted_count" href="/best/789">추천 200</a>'
     items = parse_html_source("fmkorea", html.encode())
     assert len(items) == 1
     assert items[0]["title"] == "소식"
-    assert items[0]["url"] == "https://www.fmkorea.com/123"
+    assert items[0]["url"] == "https://www.fmkorea.com/best/123"
 
 
 @pytest.mark.parametrize("href", [

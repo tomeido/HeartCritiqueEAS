@@ -220,6 +220,9 @@ CREATE TABLE IF NOT EXISTS captured_posts (
   capture_manifest_path TEXT,
   capture_manifest_sha256 TEXT,
   capture_state      TEXT,
+  body_ref           TEXT,
+  selection_reason   TEXT,
+  selected_at        TEXT,
   content_hash       TEXT,
   status             TEXT NOT NULL DEFAULT 'unchecked'
                      CHECK (status IN ('unchecked','live','deleted','blocked','error')),
@@ -253,7 +256,23 @@ CREATE INDEX IF NOT EXISTS idx_captured_posts_hard_deleted ON captured_posts (ha
 CREATE INDEX IF NOT EXISTS idx_captured_posts_volatility   ON captured_posts (volatility_score DESC);
 CREATE INDEX IF NOT EXISTS idx_captured_posts_promotion    ON captured_posts (promotion_status);
 CREATE INDEX IF NOT EXISTS idx_captured_posts_value        ON captured_posts (value_score DESC);
+CREATE INDEX IF NOT EXISTS idx_captured_unmigrated_body ON captured_posts(id) WHERE body_text IS NOT NULL;
 
+CREATE TABLE IF NOT EXISTS capture_bundles (
+  id TEXT PRIMARY KEY,
+  file_id TEXT NOT NULL UNIQUE,
+  size_bytes INTEGER NOT NULL DEFAULT 0 CHECK (size_bytes >= 0),
+  sha256 TEXT,
+  verified_at TEXT
+);
+CREATE TABLE IF NOT EXISTS capture_bundle_entries (
+  id TEXT PRIMARY KEY,
+  bundle_id TEXT NOT NULL REFERENCES capture_bundles(id),
+  member TEXT NOT NULL,
+  sha256 TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_capture_entries_bundle ON capture_bundle_entries (bundle_id);
 CREATE TABLE IF NOT EXISTS discovery_queue (
   id TEXT PRIMARY KEY,
   url TEXT NOT NULL UNIQUE,
@@ -327,6 +346,7 @@ _COLS: dict[str, dict[str, str]] = {
         "body_text": "text", "content_hash": "text", "status": "text",
         "capture_manifest_path": "text", "capture_manifest_sha256": "text",
         "capture_state": "text",
+        "body_ref": "text", "selection_reason": "text", "selected_at": "ts",
         "http_code": "int", "reason": "text", "first_seen": "ts",
         "captured_at": "ts", "last_checked": "ts", "check_count": "int",
         "error_count": "int", "next_check_at": "ts", "deleted_at": "ts",
@@ -336,6 +356,14 @@ _COLS: dict[str, dict[str, str]] = {
         "volatility_score": "int", "hard_deleted_at": "ts",
         "promoted_story_id": "uuid", "promotion_status": "text",
         "value_score": "int",
+    },
+    "capture_bundles": {
+        "id": "text", "file_id": "text", "size_bytes": "int",
+        "sha256": "text", "verified_at": "ts",
+    },
+    "capture_bundle_entries": {
+        "id": "text", "bundle_id": "text", "member": "text",
+        "sha256": "text", "created_at": "ts",
     },
     "discovery_queue": {
         "id": "uuid", "url": "text", "source": "text", "feed": "text",
@@ -358,6 +386,7 @@ _TS_DEFAULTS: dict[str, tuple[str, ...]] = {
     "votes": ("created_at",),
     "citation_checks": ("first_seen",),
     "captured_posts": ("first_seen",),
+    "capture_bundle_entries": ("created_at",),
     "wayback_snapshots": ("created_at",),
     "discovery_queue": ("first_seen", "next_attempt_at"),
 }
@@ -574,7 +603,12 @@ class _LocalQuery:
     def is_(self, col, v):
         self._kind(col)
         if v is None or (isinstance(v, str) and v.strip().lower() == "null"):
-            return self._add(f'"{col}" IS NULL', [])
+            # Turso uses partial IS NOT NULL indexes only when the predicate
+            # matches directly. NOT (column IS NULL) is logically equivalent
+            # but can force a table scan for every archive reference lookup.
+            predicate = "IS NOT NULL" if self._negate else "IS NULL"
+            self._negate = False
+            return self._add(f'"{col}" {predicate}', [])
         truthy = v is True or (isinstance(v, str) and v.strip().lower() == "true")
         return self._add(f'"{col}" IS {1 if truthy else 0}', [])
 
@@ -871,9 +905,16 @@ class LocalClient:
         # PRAGMA + additive ALTER works with both sqlite3 and pyturso.
         capture_columns = {r["name"] for r in self._conn.execute(
             "PRAGMA table_info(captured_posts)").fetchall()}
-        for column in ("capture_manifest_path", "capture_manifest_sha256", "capture_state"):
+        for column in ("capture_manifest_path", "capture_manifest_sha256", "capture_state",
+                       "body_ref", "selection_reason", "selected_at"):
             if column not in capture_columns:
                 self._conn.execute(f'ALTER TABLE captured_posts ADD COLUMN "{column}" TEXT')
+        self._conn.execute("CREATE INDEX IF NOT EXISTS idx_captured_selected "
+                           "ON captured_posts(selected_at) WHERE selected_at IS NOT NULL")
+        self._conn.execute("CREATE INDEX IF NOT EXISTS idx_captured_manifest "
+                           "ON captured_posts(capture_manifest_path) WHERE capture_manifest_path IS NOT NULL")
+        self._conn.execute("CREATE INDEX IF NOT EXISTS idx_captured_original_hash "
+                           "ON captured_posts(content_hash) WHERE captured_at IS NOT NULL")
         queue_columns = {r["name"] for r in self._conn.execute(
             "PRAGMA table_info(discovery_queue)").fetchall()}
         if "cooldown" not in queue_columns:

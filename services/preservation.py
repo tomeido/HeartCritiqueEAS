@@ -336,6 +336,17 @@ async def preserve_capture(capture: dict, client: httpx.AsyncClient,
             for key, value in capture["provenance"].items()
             if key in {"provider", "snapshot_timestamp", "original_url", "archive_url", "retrieved_at"}
         }
+    from services import drive_store
+    if root is not None and drive_store.configured() and Path(root).resolve().is_relative_to(CAPTURE_ROOT.resolve()):
+        raise ValueError("export_destination_inside_capture_store")
+    if root is None and drive_store.configured():
+        if not body_text and not any(item["state"] == "saved" for item in media):
+            # A transient image failure may be retried. The collector records
+            # the failure; there is no readable article in this observation.
+            return {"manifest_path": None, "manifest_sha256": None, "state": "partial",
+                    "media_saved": 0, "media_failed": len(media), "body_ref": None}
+        from services.capture_bundles import store_snapshot
+        return await asyncio.to_thread(store_snapshot, capture, manifest, objects)
     return await asyncio.to_thread(_commit, Path(root) if root is not None else CAPTURE_ROOT,
                                    capture, manifest, objects)
 
@@ -343,6 +354,18 @@ async def preserve_capture(capture: dict, client: httpx.AsyncClient,
 def verify_capture(manifest_path: str, expected_sha256: str | None = None,
                    root: Path | str | None = None) -> dict:
     """Read-only integrity audit for backup/restore and deployment checks."""
+    from services import drive_store
+    if root is None and drive_store.configured():
+        from services.capture_bundles import ReferenceMissing, remote_report
+        try:
+            return remote_report(manifest_path, expected_sha256)
+        except ReferenceMissing:
+            # A legacy version may still be awaiting migration. The local hash
+            # verifier below constrains all paths to CAPTURE_ROOT.
+            pass
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            return {"valid": False, "errors": [f"remote_verification_failed:{type(exc).__name__}"],
+                    "objects_verified": 0}
     base = (Path(root) if root is not None else CAPTURE_ROOT).resolve()
     path = (base / manifest_path).resolve()
     errors, verified = [], 0
@@ -371,7 +394,7 @@ def verify_capture(manifest_path: str, expected_sha256: str | None = None,
                 errors.append(f"object_missing:{record['path']}")
         if manifest["state"] == "complete" and (manifest["html"]["truncated"] or any(item["state"] != "saved" for item in manifest["media"])):
             errors.append("false_complete")
-        return {"valid": not errors, "errors": errors, "objects_verified": verified,
+        return {"valid": not errors, "storage": "local", "errors": errors, "objects_verified": verified,
                 "state": manifest["state"], "manifest_sha256": _sha(encoded)}
     except (OSError, ValueError, KeyError, TypeError) as exc:
         return {"valid": False, "errors": [f"manifest_unreadable:{type(exc).__name__}"], "objects_verified": verified}
