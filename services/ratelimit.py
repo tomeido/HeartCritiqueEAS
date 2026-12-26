@@ -1,9 +1,7 @@
 """
 경량 인메모리 레이트리미터 (외부 의존성 없음).
 
-스토리 생성(/api/story, JSON-RPC message/send)은 호출마다 유료 LLM·Tavily·DB 쓰기를
-유발하므로 무인증 무제한 노출 시 비용 폭탄·DoS·쓰레기 적재로 직결된다. per-IP +
-전역 슬라이딩 윈도우로 상한을 건다.
+게스트 발급과 외부 요청이 필요한 출처 재검사·박제 검증 횟수를 IP별로 제한한다.
 
 홈서버 단일 프로세스 전제(백그라운드 루프/캐시와 동일). 멀티워커면 워커별로 카운트가
 갈리므로 그때는 외부 저장소(예: Redis)로 옮겨야 한다.
@@ -81,15 +79,8 @@ class SlidingWindowLimiter:
                 del self._events[k]
 
 
-# ── 스토리 생성 전용 리미터 ──────────────────────────────────────────────────
-RATELIMIT_ENABLED = os.environ.get("STORY_RATELIMIT_ENABLED", "true").lower() != "false"
-_WINDOW = _env_int("STORY_RATELIMIT_WINDOW_SEC", 600)        # 10분 윈도우
-_PER_IP = _env_int("STORY_RATELIMIT_PER_IP", 5)              # IP당 10분 5회
-_GLOBAL = _env_int("STORY_RATELIMIT_GLOBAL", 20)             # 전역 10분 20회
-
-_ip_limiter = SlidingWindowLimiter(_PER_IP, _WINDOW)
-_global_limiter = SlidingWindowLimiter(_GLOBAL, _WINDOW)
-
+RATELIMIT_ENABLED = os.environ.get("RATELIMIT_ENABLED", "true").lower() != "false"
+_WINDOW = _env_int("RATELIMIT_WINDOW_SEC", 600)        # 10분 윈도우
 # 출처 재검사(/api/recheck)도 무인증 노출 → 온디맨드로 서버 GET 을 유발하므로 per-IP 제한
 _RECHECK_PER_IP = _env_int("RECHECK_RATELIMIT_PER_IP", 20)
 _recheck_limiter = SlidingWindowLimiter(_RECHECK_PER_IP, _WINDOW)
@@ -105,30 +96,12 @@ def client_ip(request: Request) -> str:
     fwd = request.headers.get("x-forwarded-for")
     if fwd:
         first = fwd.split(",")[0].strip()
-        if first:  # 공백/빈 XFF 가 모든 클라이언트를 'story:' 한 키로 묶지 않게
+        if first:  # 공백/빈 XFF 가 모든 클라이언트를 한 키로 묶지 않게
             return first
     real = request.headers.get("x-real-ip")
     if real:
         return real.strip()
     return request.client.host if request.client else "unknown"
-
-
-def check_story_ratelimit(request: Request) -> tuple[bool, int, str]:
-    """스토리 생성 레이트리밋 검사. (allowed, retry_after, reason) 반환."""
-    if not RATELIMIT_ENABLED:
-        return True, 0, ""
-    ip = client_ip(request)
-    # 두 리미터를 먼저 peek 로 검사 — 전역이 거절할 때 IP 슬롯이 헛소비되지 않게
-    # 둘 다 통과할 때만 실제 기록(hit)한다.
-    ok_ip, retry_ip = _ip_limiter.peek(f"story:{ip}")
-    if not ok_ip:
-        return False, retry_ip, f"IP당 생성 한도 초과 ({_PER_IP}회 / {_WINDOW // 60}분)"
-    ok_g, retry_g = _global_limiter.peek("story:__global__")
-    if not ok_g:
-        return False, retry_g, f"전역 생성 한도 초과 ({_GLOBAL}회 / {_WINDOW // 60}분)"
-    _ip_limiter.hit(f"story:{ip}")
-    _global_limiter.hit("story:__global__")
-    return True, 0, ""
 
 
 def check_recheck_ratelimit(request: Request) -> tuple[bool, int, str]:

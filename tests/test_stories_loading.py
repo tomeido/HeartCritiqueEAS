@@ -179,3 +179,67 @@ def test_slow_story_query_does_not_block_other_requests(api, detail):
             assert response.status_code == 200
 
     asyncio.run(check_responsiveness())
+
+
+def test_list_revalidates_complete_response_without_caching_search(api):
+    app, db = api
+    story = insert_story(db)
+    client = TestClient(app)
+    path = "/api/stories?limit=100"
+    initial = client.get(path)
+    tag = initial.headers["etag"]
+    assert initial.headers["cache-control"] == "private, no-cache"
+    for validator in (tag, '"other", ' + tag.removeprefix("W/"), "*"):
+        same = client.get(path, headers={"If-None-Match": validator})
+        assert same.status_code == 304 and same.content == b""
+        assert same.headers["etag"] == tag
+        assert same.headers["cache-control"] == initial.headers["cache-control"]
+
+    search = client.get(path + "&q=목록", headers={"If-None-Match": tag})
+    assert search.status_code == 200 and search.json() == initial.json()
+    assert search.headers["cache-control"] == "no-store"
+    db.client.table("stories").update({"vote_count": 1}).eq("id", story["id"]).execute()
+    voted = client.get(path, headers={"If-None-Match": tag})
+    assert voted.status_code == 200 and voted.json()[0]["vote_count"] == 1
+    assert voted.headers["etag"] != tag
+    db.client.table("citation_checks").insert({
+        "story_id": story["id"], "url": "https://example.com", "status": "deleted",
+        "http_code": 404, "baseline_at": "2026-09-01T00:00:00+00:00",
+    }).execute()
+    changed = client.get(path, headers={"If-None-Match": voted.headers["etag"]})
+    assert changed.status_code == 200 and changed.json()[0]["deleted_count"] == 1
+    assert changed.headers["etag"] != voted.headers["etag"]
+
+
+def test_homepage_revalidates_and_picks_up_new_html(tmp_path, monkeypatch):
+    import main
+
+    monkeypatch.chdir(tmp_path)
+    page = tmp_path / "static/index.html"
+    page.parent.mkdir()
+    page.write_text("first")
+    client = TestClient(main.app)
+    initial = client.get("/")
+    assert initial.text == "first"
+    headers = {"If-None-Match": initial.headers["etag"]}
+    same = client.get("/", headers=headers)
+    assert same.status_code == 304 and same.content == b""
+    assert same.headers["cache-control"] == "no-cache"
+    assert same.headers["etag"] == initial.headers["etag"]
+    page.write_text("updated")
+    assert client.get("/", headers=headers).text == "updated"
+
+
+def test_story_generation_is_unavailable_and_existing_stories_remain_readable():
+    import main
+
+    with TestClient(main.app) as client:
+        assert client.post("/api/story").status_code == 404
+        assert client.post("/api/admin/promote").status_code == 404
+        assert client.post("/", json={"method": "message/send"}).status_code == 405
+        assert client.get("/.well-known/agent-card.json").status_code == 404
+        assert client.get("/api/stories").status_code == 200
+        assert "llm_provider" not in client.get("/api/config").json()
+        assert "storage" not in client.get("/api/sources").json()
+        assert {"hunter", "promoter"}.isdisjoint(client.get("/api/stats").json())
+        assert client.get("/health").json()["background"] == {}

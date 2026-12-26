@@ -28,17 +28,15 @@ class CollectionProbe:
         # 설정 상수가 결정됐으므로 뒤늦은 fixture 격리로는 통과할 수 없다.
         import main
         from app.db.repository import get_repository
-        from routers import stories
-        from services import crypto, db, llm, localauth, nativetext, proxyfetch, wayback
+        from services import crypto, db, localauth, nativetext, proxyfetch, wayback
 
         assert db.is_local_mode()
         assert not crypto.has_configured_key()
-        assert not any((llm.GROQ_API_KEY, llm.TAVILY_API_KEY, llm.GEMINI_API_KEY,
-                        wayback.IA_ACCESS_KEY, wayback.IA_SECRET_KEY,
-                        proxyfetch.PROXY_FETCH_API_KEY, stories.ADMIN_TOKEN))
-        assert not any((main.TRACKER_ENABLED, main.HUNTER_ENABLED,
+        assert not any((wayback.IA_ACCESS_KEY, wayback.IA_SECRET_KEY,
+                        proxyfetch.PROXY_FETCH_API_KEY))
+        assert not any((main.TRACKER_ENABLED,
                         main.CLEANUP_ENABLED, main.COLLECTOR_ENABLED,
-                        main.PROMOTER_ENABLED, wayback.WAYBACK_ENABLED,
+                        wayback.WAYBACK_ENABLED,
                         proxyfetch.PROXY_FETCH_ENABLED))
         # 명시적으로 끈 native 경로를 환경 격리가 다시 켜면 안 된다.
         assert not nativetext.NATIVE_TEXT_ENABLED
@@ -81,18 +79,12 @@ def test_collection_uses_only_test_environment(inherited_config):
             "SUPABASE_SERVICE_ROLE_KEY": "fixture-inherited-key",
             "SUPABASE_ANON_KEY": "fixture-inherited-key",
             "AGENT_PRIVATE_KEY": "fixture-not-a-signing-key",
-            "GROQ_API_KEY": "fixture-inherited-key",
-            "TAVILY_API_KEY": "fixture-inherited-key",
-            "GEMINI_API_KEY": "fixture-inherited-key",
             "IA_ACCESS_KEY": "fixture-inherited-key",
             "IA_SECRET_KEY": "fixture-inherited-key",
             "PROXY_FETCH_API_KEY": "fixture-inherited-key",
-            "ADMIN_TOKEN": "fixture-inherited-key",
             "TRACKER_ENABLED": "true",
-            "AUTO_HUNT_ENABLED": "true",
             "STORY_CLEANUP_ENABLED": "true",
             "COLLECTOR_ENABLED": "true",
-            "PROMOTER_ENABLED": "true",
             "WAYBACK_ENABLED": "true",
             "PROXY_FETCH_ENABLED": "true",
         })

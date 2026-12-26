@@ -153,6 +153,11 @@ def defer_storage(db, row: dict) -> None:
 
 def summary(db) -> dict:
     """Only aggregate counts/timestamps may be exposed through public status."""
+    from services.localdb import LocalClient
+
+    if isinstance(db, LocalClient):
+        return db.discovery_summary()
+
     unfinished = ["queued", "retry", "capturing"]
     pending = (db.table("discovery_queue").select("id", count="exact", head=True)
                .in_("status", unfinished).execute().count)

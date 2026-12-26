@@ -18,7 +18,7 @@ def polling(monkeypatch):
     monkeypatch.setattr(collector, "get_db", lambda: db)
     monkeypatch.setattr(collector, "_source_results", {})
     monkeypatch.setattr(collector, "_feed_cursor", 0)
-    monkeypatch.setattr(collector, "_promo_cols_supported", None)
+    monkeypatch.setattr(collector, "_tracking_cols_supported", None)
     monkeypatch.setattr(collector, "_value_col_supported", None)
     monkeypatch.setattr(collector, "wayback_enqueue", lambda _: None)
 

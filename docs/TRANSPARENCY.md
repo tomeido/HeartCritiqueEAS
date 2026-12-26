@@ -8,23 +8,20 @@
 
 | # | 약속 | 강제 지점 |
 |---|---|---|
-| 1 | **박제는 인간 투표로만 실행된다.** AI 점수(삭제확률·가치)는 우선순위·표시 전용이며 박제 여부를 결정하지 않는다 | `services/threshold.py`, `services/volatility.py`·`value.py` 주석의 미주입 원칙 |
-| 2 | **임계값 인하는 '목격한' hard 신호만.** 살아있는 걸 직접 확인(기준선 캡처)한 출처가 그 뒤 HTTP 404/410(삭제)·403(차단)된 경우만 임계값을 낮춘다. 첫 검사부터 죽어 있던 링크·본문 패턴 기반 soft 신호는 배지 표시용. 승격 글의 죽은 원본은 collector 의 생전 목격 기록(captured_at·content_hash)을 기준선으로 승계한다 | `threshold.count_citation_signals` (witnessed 게이트), `tracker.register_citations(witnessed_at)` |
-| 3 | **자동 승격은 hard 삭제만.** 캡처글의 공개 승격은 404/410 확정 삭제에서만 자동. soft 는 절대 자동화하지 않음 | `promoter.find_promotable` (hard_deleted_at 강제) |
-| 4 | **원본 raw 본문은 절대 공개하지 않는다.** 공개되는 것은 LLM 익명·헤지 재작성뿐. 승격 전·후 2회 PII 스캔 | `promoter.promote_one`, `services/pii.py` |
+| 1 | **박제는 인간 투표로만 실행된다.** 규칙 기반 점수(삭제확률·가치)는 우선순위·표시 전용이며 박제 여부를 결정하지 않는다 | `services/threshold.py`, `services/volatility.py`·`value.py` 주석의 미주입 원칙 |
+| 2 | **임계값 인하는 '목격한' hard 신호만.** 살아있는 걸 직접 확인(기준선 캡처)한 출처가 그 뒤 HTTP 404/410(삭제)·403(차단)된 경우만 임계값을 낮춘다. 첫 검사부터 죽어 있던 링크·본문 패턴 기반 soft 신호는 배지 표시용. 기존 복원 글에서 삭제된 원본은 collector 의 생전 목격 기록(captured_at·content_hash)을 기준선으로 승계한다 | `threshold.count_citation_signals` (witnessed 게이트), `tracker.register_citations(witnessed_at)` |
+| 3 | **수집 원문은 비공개로 보존한다.** 원본의 삭제 여부와 무관하게 공개 글로 전환하지 않는다. | `services/collector.py` |
+| 4 | **공개 기록과 원문 파일을 분리한다.** 공개 목록과 투표는 기존 `stories`만 읽는다. | `routers/stories.py`, `routers/votes.py` |
 | 5 | **박제물은 서명된다.** 스토리+투표 로그+출처 생존 증거를 canonical JSON 으로 직렬화해 ECDSA-secp256k1-SHA256(low-S)로 서명 후 Arweave 업로드 | `services/crypto.py`, `services/archive.py` |
 | 6 | **한계를 숨기지 않는다.** 추적 불가 도메인, devnet 의 비영구성(약 60일), 프록시 관측의 트레이드오프를 UI/API 에 명시 | `/api/transparency`, UI 라벨 |
 
 ## 2. 실시간 대조 — `GET /api/transparency`
 
 문서는 '약속'이고 API 스냅샷은 '현재 상태'다. 이 엔드포인트는 서버가 **지금 실제로
-적용 중인** 정책·가중치·게이트를 반환한다:
+적용 중인** 정책·가중치를 반환한다:
 
 - 임계값 정책(기본값·동적 산출값·활성 투표자 수)
-- 활성 모듈(tracker/collector/promoter/wayback/프록시 관측)과 역할
-- 생성 후보 게이트(적합성 NO_FIT 재시도, 빈약 스니펫 제외, 기지 출처 dedup — 콘텐츠
-  질 전용이며 박제 결정과 무관)
-- 승격 게이트(hard-only 트리거, PII 검출 종류, critique 수동 검토 여부)
+- 추적기, 수집기, Wayback, 프록시 관측의 활성화 상태와 역할
 - 점수 가중치 전체(volatility + value — env 로 튜닝하면 여기 즉시 반영)
 - 추적 불가 도메인 목록과 봇차단 코드(정직한 한계 공개)
 - 서명 알고리즘·에이전트 공개키·네트워크(devnet 경고 포함)
@@ -87,11 +84,10 @@ pub.verify(bytes.fromhex(bundle["signature"]), canonical,
 
 | 데이터 | 취급 |
 |---|---|
-| LLM 익명 재작성 스토리, 출처 URL·추적 상태, 콘텐츠 지문 | **공개** |
+| 기존 공개 이야기, 출처 URL·추적 상태, 콘텐츠 지문 | **공개** |
 | 서명된 박제 번들(스토리+투표 로그+출처 생존 증거) | **공개** (Arweave) |
 | `captured_posts` 원본 본문(raw) | **비공개** (service_role 전용 RLS) — PII·명예훼손 보호 |
 | `discovery_queue`, HTML·이미지·manifest·오프라인 읽기 사본 | **비공개**. 원문은 `data/captures` 영속 볼륨에 저장하며 공개 API로 제공하지 않음 |
-| 수동 검토 큐(pending_review/blocked_pii) 내용 | **비공개** |
 
 ## 5. 정직한 한계
 

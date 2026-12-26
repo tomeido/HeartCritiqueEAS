@@ -2,68 +2,34 @@
 
 현재 대상과 제한 사유는 [수집 사이트](COMMUNITY_SOURCES.md), 설계 근거와 조사 당시 상태는 [조사 문서](KOREAN_COMMUNITY_ARCHIVING_RESEARCH.md)에 있다. 조사 문서는 과거 관측 기록이며 현재 구현 상태는 이 문서를 기준으로 한다.
 
-## Google Drive 보존
+## 비공개 원문을 로컬에 보관하기
 
-Docker Compose의 앱은 기본적으로 `CAPTURE_BACKEND=drive`를 사용한다. 제목과 추출한 본문에서 직접 경험·작업 과정·관찰·비교를 확인한 뒤 선정한 원글과 본문 이미지를 비공개로 저장한다. 제목만 있는 후보에도 탐색 기회를 배정한다. 선정에서 제외된 글에는 이유를 기록한다. DB에는 원격 파일을 찾을 참조, 체크섬과 상태를 보관한다. 검토와 승격 시에는 본문을 읽어서 기존 개인정보 검사를 수행한다.
+`COLLECTOR_ENABLED=true`이면 새 URL을 `discovery_queue`에 기록한다. `COLLECTOR_ORIGINALS_ONLY=true`를 함께 설정하면 직접 경험, 작업 기록, 창작, 비교가 담긴 원글을 선별한다. 동일한 장문을 이미 보존한 경우 중복 저장을 피한다.
 
-Drive의 **HeartCritiqueEAS Archive** 전용 비공개 폴더에 HTML·본문·읽기 사본·검증 기록을 무손실 압축하고 이미지는 원래 형식으로 보존한다. 프로젝트 상한은 **1TB(10¹²바이트)**, 알림은 90%다. 계정 여유와 프로젝트 여유를 함께 확인한다. 전송·검증은 메모리에서 처리해 **128MiB** 로컬 임시 파일 예산 중 디스크에 쓰는 보존 데이터는 0바이트다. 운영 DB, 회계 인덱스, 이관 전 기존 원본, 사용자가 명시적으로 내보낸 복구 사본은 별도다. Drive 장애 시 영속 대기열에 남기고 신규 파일 쓰기를 보류한다.
+본문은 비공개 `captured_posts.body_text`에 보관하고, 원본 HTML과 지원 이미지, 읽기 사본, 해시 목록은 `CAPTURE_ROOT` 아래에 보관한다. 기본 경로는 `data/captures`다. 파일 저장 상한은 기본 10GiB이며 DB 파일 크기는 이 한도에 포함되지 않는다. 디스크에는 최소 512MiB를 남긴다. 공간이 부족하면 기존 파일을 유지하고 새 원문 보존을 다음 주기로 미룬다.
 
-### 운영 계정 최초 연결
-
-1. 원본을 보관할 Google 계정의 Cloud 프로젝트에서 Google Drive API를 활성화한다. OAuth 동의 화면을 설정하고 **데스크톱 앱** 클라이언트 JSON을 `~/.config/heartcritique/drive-client.json`에 저장한다. 외부 앱의 테스트 상태에서는 장기 갱신 권한이 만료될 수 있으므로 운영용 상태를 사용한다. [데스크톱 OAuth 안내](https://developers.google.com/identity/protocols/oauth2/native-app) · [갱신 토큰 만료 조건](https://developers.google.com/identity/protocols/oauth2#expiration)
-2. 호스트에서 아래 명령을 실행하고 원하는 계정으로 동의한다. 원격 서버라면 브라우저를 띄울 컴퓨터에서 먼저 `ssh -L 8765:127.0.0.1:8765 사용자@서버`로 접속한 뒤 실행한다. 콜백은 루프백에서만 수신한다. 스크립트가 출력한 URL을 브라우저로 열면 완료된다.
-
-```bash
-python3 scripts/authorize_capture_drive.py
-```
-
-`drive.file` 권한과 사용자 지정 Google OAuth 클라이언트가 들어 있는 `rclone.conf`가 있으면 그 클라이언트로 다시 인증할 수 있다. Google이 기존 갱신 토큰에 `invalid_grant`를 반환할 때 이 방법으로 새 동의를 받는다. 원격 서버에서는 브라우저를 띄울 컴퓨터에 `ssh -L 53682:127.0.0.1:53682 사용자@서버`로 포트를 연결한다.
-
-```bash
-python3 scripts/authorize_capture_drive.py --rclone-config ~/.config/heartcritique/rclone.conf
-```
-
-인증 파일 `drive-oauth.json`은 소유자 전용 권한으로 저장한다. Compose는 전용 디렉터리를 앱에 읽기 전용으로 연결하며 수집기는 다음 주기에 새 인증 파일을 읽는다. 계정 전체 파일 접근을 요청하지 않고 앱이 만든 파일에 대한 `drive.file` 권한을 사용한다. 서버나 원격 폴더를 복구할 때는 운영 DB와 `data/.capture-drive`의 계정·영수증 정보도 보존한다. 파일 ID로 재시도하므로 같은 작업이 재시작되어도 검증된 사본을 다시 생성하지 않는다. [Drive 접근 범위](https://developers.google.com/workspace/drive/api/guides/api-specific-auth)
-
-### 기존 자료 이관과 검증
-
-기본 명령은 이관 대상 수와 크기만 확인한다. SQLite 체크포인트로 집계한 건수에는 최신 WAL 변경분이 빠질 수 있다.
-
-```bash
-docker compose exec -T app python scripts/migrate_captures_to_drive.py
-```
-
-서버에서 `CAPTURE_MIGRATE_ON_CONNECT=true`를 설정하면 인증 후 같은 앱 프로세스의 DB 연결을 사용해 기존 원본과 텍스트를 순차 이관한다. 수동으로 실행하는 경우 로컬 Turso에서는 앱을 먼저 정지해 DB 쓰기 프로세스를 하나로 유지한다. `--apply`는 복사·검증, `--prune`은 Drive에서 다시 다운로드해 모든 구성 파일의 해시를 확인하고 DB에 원격 참조를 기록한 원본만 정리한다. 예전 텍스트 전용 글은 당시 확보한 텍스트 그대로 옮긴다. DB 행의 본문을 비워도 DB 파일은 빈 페이지를 보유할 수 있다.
-
-```bash
-docker compose stop app
-docker compose run --rm --no-deps app python scripts/migrate_captures_to_drive.py --apply --limit 20
-docker compose run --rm --no-deps app python scripts/migrate_captures_to_drive.py --apply --prune
-docker compose up -d --no-deps app
-```
-
-서버의 **수집 사이트**에서 오늘의 선정 건수와 압축 업로드 바이트, Drive 누적 사용량, 임시 공간, 남은 기존 로컬 보존본 크기를 확인한다. 새 캡처의 `complete`는 해당 HTML과 지원 이미지 범위의 완료다. 확인용 내보내기는 운영자가 지정한 새 비공개 디렉터리에만 수행한다.
+기존 DB에 본문 대신 `body_ref`만 있는 행은 이전 저장소의 기록이다. 앱은 이 참조를 덮어쓰거나 외부에서 내려받지 않는다. 해당 참조만으로 로컬 원문 보유 여부를 확인할 수 없다. 현재 서버에 있는 보존본은 다음 명령으로 검사할 수 있다.
 
 ```bash
 docker compose exec -T app python scripts/verify_captures.py --limit 100
-docker compose exec -T app python scripts/verify_captures.py --manifest '실제_원격_참조' --export /tmp/capture-inspection
-# 남아 있는 옛 로컬 파일을 명시적으로 검사
-docker compose exec -T app python scripts/verify_captures.py --root data/captures --limit 100
+docker compose exec -T app python scripts/verify_captures.py --root data/recovered --limit 20
 ```
+
+`GET /api/sources`의 `last_result.storage_available`이 `false`이면 캡처 저장 경로와 여유 공간을 확인한다. `selection.selected_today`는 UTC 기준 오늘 선별한 건수다.
 
 ### 원글 선별 검토
 
-이관 전 읽기 전용 DB 체크포인트와 대응하는 보존본을 사용해 `scripts/evaluate_capture_selection.py sample`로 블라인드 표본 200편을 만든다. 두 검토자는 순위가 없는 `cards.json`을 보고 각자 평가한다. 사진 중심 글은 카드에 있는 오프라인 사본을 확인한다. `compare`는 각 검토자의 상위 20편에서 읽을 만한 원글이 3편 이상 늘고, 장르 수가 줄지 않으며, 재전재가 늘지 않았는지 집계한다. 표본에는 원문이 들어 있으므로 비공개 작업 위치에 보관한다.
+읽기 전용 DB 체크포인트와 대응하는 보존본을 사용해 `scripts/evaluate_capture_selection.py sample`로 블라인드 표본 200편을 만든다. 두 검토자는 순위가 없는 `cards.json`을 보고 각자 평가한다. 사진 중심 글은 카드에 있는 오프라인 사본을 확인한다. `compare`는 각 검토자의 상위 20편에서 읽을 만한 원글이 3편 이상 늘고, 장르 수가 줄지 않으며, 재전재가 늘지 않았는지 집계한다. 표본에는 원문이 들어 있으므로 비공개 작업 위치에 보관한다.
 
 ## 이미 삭제된 URL의 과거 사본
 
-아래 `https://example.com/post/123`과 시각을 실제 공개 글 URL 및 삭제 관측 UTC 시각으로 바꾼다. 기본 명령은 **검색만** 수행하며 공개·승격·DB 변경은 하지 않는다.
+아래 `https://example.com/post/123`과 시각을 실제 공개 글 URL 및 삭제 관측 UTC 시각으로 바꾼다. 기본 명령은 **검색만** 수행하며 공개·DB 변경은 하지 않는다.
 
 ```bash
 docker compose exec -T app python scripts/recover_post.py \
   'https://example.com/post/123' --before '2026-09-26T00:00:00Z'
 
-# 후보 0번을 조회·검증해 구성된 보존소에 저장
+# 후보 0번을 조회·검증해 로컬 `data/recovered`에 저장
 docker compose exec -T app python scripts/recover_post.py \
   'https://example.com/post/123' --before '2026-09-26T00:00:00Z' --save 0
 
@@ -77,7 +43,7 @@ Wayback 자동 큐는 IA 키가 없어도 기존 사본 조회를 처리한다. 
 
 ## 스키마와 배포
 
-로컬 SQLite/Turso는 시작 시 기존 DB에 보존물 참조 컬럼을 추가하고 새 대기열을 생성한다. Supabase 사용 시 기존 마이그레이션 후 `migrations/013_discovery_queue.sql`과 `migrations/014_drive_captures.sql`을 순서대로 적용한다. 공개 읽기 정책은 추가하지 않는다.
+로컬 SQLite/Turso는 시작할 때 기존 DB에 보존물 참조 컬럼과 대기열을 추가한다. Supabase를 사용할 때는 기존 마이그레이션에 이어 `migrations/013_discovery_queue.sql`, `migrations/014_capture_selection.sql`을 순서대로 적용한다. 기존 보존물 및 참조 테이블은 유지한다.
 
 ```bash
 docker compose build app
@@ -88,9 +54,9 @@ curl --fail http://127.0.0.1:8000/api/sources
 
 배포 검증은 health 외에 새 source ID, 실제 첫 폴링 결과, 캡처 파일 검증을 포함해야 한다. `/api/sources` 최근 결과는 메모리이므로 재시작 직후에는 ‘첫 확인 대기’지만 DB 큐는 유지된다.
 
-## 기존 로컬 모드 백업과 장기 보존
+## 로컬 백업과 장기 보존
 
-명시적으로 `CAPTURE_BACKEND=local`을 선택한 경우, 원문을 추가할 때는 프로세스 간 쓰기 잠금 안에서 저장소 총량을 다시 계산한 뒤
+원문을 추가할 때는 프로세스 간 쓰기 잠금 안에서 저장소 총량을 다시 계산한 뒤
 `CAPTURE_MAX_STORE_BYTES`와 `CAPTURE_MIN_FREE_BYTES`를 확인한다. 일반 파일의 메타데이터를
 한 번씩 읽으며, 비정상 종료로 남은 `.pending-*` 파일도 총량에 포함한다.
 총량 캐시는 사용하지 않으므로 재시작 후에도 파일을 기준으로 계산하지만, 매 추가의

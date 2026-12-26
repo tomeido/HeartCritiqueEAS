@@ -243,8 +243,6 @@ CREATE TABLE IF NOT EXISTS captured_posts (
   baseline_at        TEXT,
   volatility_score   INTEGER,
   hard_deleted_at    TEXT,
-  promoted_story_id  TEXT,
-  promotion_status   TEXT,
   value_score        INTEGER,
   UNIQUE (url)
 );
@@ -254,25 +252,7 @@ CREATE INDEX IF NOT EXISTS idx_captured_posts_source       ON captured_posts (so
 CREATE INDEX IF NOT EXISTS idx_captured_posts_first_seen   ON captured_posts (first_seen DESC);
 CREATE INDEX IF NOT EXISTS idx_captured_posts_hard_deleted ON captured_posts (hard_deleted_at) WHERE hard_deleted_at IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_captured_posts_volatility   ON captured_posts (volatility_score DESC);
-CREATE INDEX IF NOT EXISTS idx_captured_posts_promotion    ON captured_posts (promotion_status);
 CREATE INDEX IF NOT EXISTS idx_captured_posts_value        ON captured_posts (value_score DESC);
-CREATE INDEX IF NOT EXISTS idx_captured_unmigrated_body ON captured_posts(id) WHERE body_text IS NOT NULL;
-
-CREATE TABLE IF NOT EXISTS capture_bundles (
-  id TEXT PRIMARY KEY,
-  file_id TEXT NOT NULL UNIQUE,
-  size_bytes INTEGER NOT NULL DEFAULT 0 CHECK (size_bytes >= 0),
-  sha256 TEXT,
-  verified_at TEXT
-);
-CREATE TABLE IF NOT EXISTS capture_bundle_entries (
-  id TEXT PRIMARY KEY,
-  bundle_id TEXT NOT NULL REFERENCES capture_bundles(id),
-  member TEXT NOT NULL,
-  sha256 TEXT NOT NULL,
-  created_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_capture_entries_bundle ON capture_bundle_entries (bundle_id);
 CREATE TABLE IF NOT EXISTS discovery_queue (
   id TEXT PRIMARY KEY,
   url TEXT NOT NULL UNIQUE,
@@ -354,16 +334,7 @@ _COLS: dict[str, dict[str, str]] = {
         "baseline_hash": "text", "baseline_del_match": "bool",
         "baseline_blk_match": "bool", "baseline_at": "ts",
         "volatility_score": "int", "hard_deleted_at": "ts",
-        "promoted_story_id": "uuid", "promotion_status": "text",
         "value_score": "int",
-    },
-    "capture_bundles": {
-        "id": "text", "file_id": "text", "size_bytes": "int",
-        "sha256": "text", "verified_at": "ts",
-    },
-    "capture_bundle_entries": {
-        "id": "text", "bundle_id": "text", "member": "text",
-        "sha256": "text", "created_at": "ts",
     },
     "discovery_queue": {
         "id": "uuid", "url": "text", "source": "text", "feed": "text",
@@ -386,7 +357,6 @@ _TS_DEFAULTS: dict[str, tuple[str, ...]] = {
     "votes": ("created_at",),
     "citation_checks": ("first_seen",),
     "captured_posts": ("first_seen",),
-    "capture_bundle_entries": ("created_at",),
     "wayback_snapshots": ("created_at",),
     "discovery_queue": ("first_seen", "next_attempt_at"),
 }
@@ -921,6 +891,15 @@ class LocalClient:
             self._conn.execute("ALTER TABLE discovery_queue ADD COLUMN cooldown INTEGER NOT NULL DEFAULT 1")
         self._conn.commit()
         self.auth = _LocalAuth()
+
+    def discovery_summary(self) -> dict:
+        """대기열을 한 번만 읽어 동일 시점의 건수와 최초 발견 시각을 구한다."""
+        with self._lock:
+            row = self._conn.execute("""
+                SELECT COUNT(*), COUNT(CASE WHEN status = 'retry' THEN 1 END), MIN(first_seen)
+                FROM discovery_queue WHERE status IN ('queued', 'retry', 'capturing')
+            """).fetchone()
+        return {"queue_pending": row[0], "queue_retry": row[1], "queue_oldest_at": row[2]}
 
     def table(self, name: str) -> _LocalQuery:
         return _LocalQuery(self, name)

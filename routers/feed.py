@@ -145,7 +145,7 @@ async def feed_all(request: Request):
         _base_url(request),
         "all",
         "Heart & Critique — 모든 이야기",
-        "AI 사냥개가 커뮤니티 게시판에서 길어 올린 모든 이야기",
+        "커뮤니티 이야기와 출처를 모은 공개 기록",
     )
     return _xml_response(xml)
 

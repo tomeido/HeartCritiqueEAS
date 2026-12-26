@@ -1,11 +1,6 @@
 """커뮤니티 화제글 선제 수집기 (Proactive Collector).
 
-문제: 사냥개는 Tavily 검색으로 글을 '발견'하는데, 이미 삭제된 글은 검색 인덱스에
-없어 구조적으로 못 가져온다. 빨리 지워지는 글(=대기업 비위처럼 삭제가 핵심인 글)은
-사람이 투표하기 전에 증발한다.
-
-해법(이 모듈): 살아있을 때 미리 화제글을 잡아 비공개로 보관(본문+해시)하고,
-tracker 의 감지 엔진을 그대로 재사용해 주기적으로 삭제를 감시한다.
+공개 목록에서 발견한 원문을 비공개로 보관하고 tracker로 삭제를 감시한다.
 
 봇탐지 최소화 원칙(직접 긁는 양을 최소화):
   · 공식 RSS 또는 공개 HTML 목록을 폴링한다. 수집 대상·보류 사유는
@@ -15,9 +10,7 @@ tracker 의 감지 엔진을 그대로 재사용해 주기적으로 삭제를 �
   · 요청 사이에 지터, 봇차단 코드(403/429/430/503)엔 그 출처를 이번 주기 건너뜀.
   · SSRF 방어·EUC-KR 디코딩·삭제 판정은 services.tracker 의 검증된 함수를 재사용.
 
-⚠️ captured_posts 는 비공개(service_role 전용, migrations/006). 본문 전체를 보관하므로
-   공개 API/Arweave 박제로 내보내려면 PII 마스킹·사인 배제 등 법적 가드레일이 선행돼야
-   한다(공개 승격은 services.promoter 의 별도 가드레일을 통과해야 한다).
+captured_posts는 비공개이며 원문을 공개 피드나 이야기로 발행하지 않는다.
 """
 
 import asyncio
@@ -34,7 +27,7 @@ import httpx
 
 from services.community_sources import COMMUNITY_SOURCES, parse_html_source
 from services.db import get_db
-from services import discovery, drive_store, originality
+from services import discovery, originality, preservation
 from services.tracker import (
     BOT_BLOCK_CODES,
     MAX_REDIRECTS,
@@ -57,43 +50,35 @@ import logging
 logger = logging.getLogger(__name__)
 
 
-# migrations/009(승격 다리) 컬럼 지원 여부 — volatility_score·hard_deleted_at·
-# promotion_status. 미설치(009 미적용) 환경에서는 이 컬럼들을 payload 에서 빼 400 을 피한다.
-_promo_cols_supported: Optional[bool] = None
+# migrations/009의 volatility_score·hard_deleted_at 컬럼 지원 여부.
+_tracking_cols_supported: Optional[bool] = None
 
 
-def _promotion_cols_state(db) -> Optional[bool]:
-    """009 승격 컬럼 지원 3상 판별: True/False = 확정(캐시), None = 일시 오류로 미확정.
-
-    컬럼 부재(009 미적용)일 때만 영구 캐시. 일시적 연결오류를 False 로 굳히면 그 동안
-    hard 삭제(404/410)를 감지해도 hard_deleted_at 을 못 박고, 그 행은 큐에서 영구
-    제외되므로 승격 후보가 조용히 유실된다 — 미션의 핵심 경로라 일시 오류는 None 으로
-    보고해 호출부(recheck_captured_batch)가 비가역 기록을 미루고 주기를 건너뛰게 한다."""
-    global _promo_cols_supported
-    if _promo_cols_supported is None:
+def _tracking_cols_state(db) -> Optional[bool]:
+    """추적 컬럼 확인. 네트워크 등 일시 오류는 캐시하지 않고 재검사를 미룬다."""
+    global _tracking_cols_supported
+    if _tracking_cols_supported is None:
         try:
             (db.table("captured_posts")
-             .select("volatility_score,hard_deleted_at,promotion_status").limit(1).execute())
-            _promo_cols_supported = True
+             .select("volatility_score,hard_deleted_at").limit(1).execute())
+            _tracking_cols_supported = True
         except Exception as e:
-            if _is_missing_column_error(e, "promotion_status"):
-                _promo_cols_supported = False
-                logger.info("[collector] captured_posts 승격 컬럼(009) 미설치 — 삭제확률/hard삭제 "
-                            "기록 생략. migrations/009 적용 후 promoter 가능.")
+            if any(_is_missing_column_error(e, col) for col in ("volatility_score", "hard_deleted_at")):
+                _tracking_cols_supported = False
+                logger.info("[collector] 추적 컬럼(009) 미설치 — 삭제 위험·확정 삭제 시각 기록 생략.")
             else:
-                logger.warning(f"[collector] 승격 컬럼 판별 일시 실패(캐시 안 함): {e!r}")
+                logger.warning(f"[collector] 추적 컬럼 판별 일시 실패(캐시 안 함): {e!r}")
                 return None
-    return _promo_cols_supported
+    return _tracking_cols_supported
 
 
-def _promotion_cols(db) -> bool:
-    """불리언 간편 래퍼(_capture 용 — 일시 불명은 '이번엔 기록 생략'과 동치).
-    _capture 경로는 hard 삭제 시 본문도 없어(404) 승격 자체가 불가하므로 비가역 유실 없음."""
-    return bool(_promotion_cols_state(db))
+def _tracking_cols(db) -> bool:
+    """최초 캡처 시 추적 컬럼이 확인된 경우에만 추가 필드를 쓴다."""
+    return bool(_tracking_cols_state(db))
 
 
 # migrations/011(가치 점수) 컬럼 지원 여부 — value_score. 미설치 환경에서는 payload 에서
-# 빼 400 을 피한다(_promotion_cols 와 동일 패턴).
+# 빼 400 을 피한다(_tracking_cols 와 동일 패턴).
 _value_col_supported: Optional[bool] = None
 
 
@@ -110,7 +95,7 @@ def _value_col(db) -> bool:
             if _is_missing_column_error(e, "value_score"):
                 _value_col_supported = False
                 logger.info("[collector] captured_posts.value_score(010) 미설치 — 가치 점수 "
-                            "기록 생략. migrations/011 적용 시 승격 우선순위에 반영.")
+                            "기록 생략. migrations/011 적용 시 기록 가능.")
             else:
                 logger.warning(f"[collector] value_score 판별 일시 실패(캐시 안 함): {e!r}")
                 return False
@@ -118,7 +103,9 @@ def _value_col(db) -> bool:
 
 # 기본 비활성: migrations/006 적용 후 COLLECTOR_ENABLED=true 로 명시적으로 켠다(외부 폴링 시작).
 COLLECTOR_ENABLED = os.environ.get("COLLECTOR_ENABLED", "false").lower() == "true"
-COLLECTOR_INTERVAL_SEC = int(os.environ.get("COLLECTOR_INTERVAL_SEC", "600"))   # 피드 폴링 주기 10분
+# 원글 선별은 migrations/014가 필요하므로 구버전 DB에서는 별도로 활성화한다.
+COLLECTOR_ORIGINALS_ONLY = os.environ.get("COLLECTOR_ORIGINALS_ONLY", "false").lower() == "true"
+COLLECTOR_INTERVAL_SEC = int(os.environ.get("COLLECTOR_INTERVAL_SEC", "600"))
 COLLECTOR_INITIAL_DELAY_SEC = int(os.environ.get("COLLECTOR_INITIAL_DELAY_SEC", "90"))
 # 한 주기당 새 본문 캡처 상한(백프레셔·정중함). 발견이 많아도 본문 GET 은 이 수로 제한.
 COLLECTOR_MAX_CAPTURE_PER_CYCLE = int(os.environ.get("COLLECTOR_MAX_CAPTURE_PER_CYCLE", "20"))
@@ -168,14 +155,14 @@ def _refresh_selection_count(db) -> None:
 
 async def _storage_available() -> bool:
     try:
-        await asyncio.to_thread(drive_store.preflight)
-    except drive_store.DriveError:
+        return await asyncio.to_thread(preservation.storage_available)
+    except OSError:
+        logger.exception("[collector] 로컬 캡처 저장소 확인 실패")
         return False
-    return True
 
 
 def get_status() -> dict:
-    """대시보드용 수집기 상태 스냅샷 (hunter.get_status 와 동형)."""
+    """대시보드용 수집기 상태 스냅샷."""
     return {
         "enabled": COLLECTOR_ENABLED,
         "interval_sec": COLLECTOR_INTERVAL_SEC,
@@ -344,7 +331,7 @@ def _parse_theqoo_html(raw: bytes) -> list[dict]:
     )
     for match in pattern.finditer(text):
         path, _no, content = match.groups()
-        # 태그 제거 후 엔티티 디코드(&quot; 등) — 제목은 가치 점수·승격 citation 에 쓰인다.
+        # 태그 제거 후 엔티티 디코드(&quot; 등) — 제목은 가치 점수 계산 에 쓰인다.
         title = html_mod.unescape(re.sub(r'<[^>]+>', '', content)).strip()
         if not title:
             continue
@@ -442,7 +429,7 @@ def _existing_urls(db, urls: list[str]) -> set:
         return set()
     try:
         cols = "url,captured_at,status,http_code"
-        if drive_store.configured():
+        if COLLECTOR_ORIGINALS_ONLY:
             cols += ",selection_reason,body_ref"
         resp = (db.table("captured_posts").select(cols)
                 .in_("url", urls).execute())
@@ -464,8 +451,7 @@ async def _first_capture_payload(obs: dict, res: dict, now_iso: str,
     text = obs.get("text")
     if not text and not (obs.get("media_urls") and obs.get("capture")):
         return {}
-    remote = drive_store.configured()
-    if remote:
+    if COLLECTOR_ORIGINALS_ONLY:
         if not obs.get("capture"):
             return {}
         media_count = len(obs.get("media_urls") or [])
@@ -481,18 +467,12 @@ async def _first_capture_payload(obs: dict, res: dict, now_iso: str,
             if matches:
                 return {"selection_reason": "이미 보존된 동일 본문", "rss_summary": None}
     payload = {
-        "body_text": None if remote else text or None,
+        "body_text": text or None,
         "content_hash": obs.get("article_hash") or obs.get("text_hash"),
         "captured_at": now_iso,
     }
     if obs.get("capture"):
-        from services.preservation import preserve_capture
-        manifest = await preserve_capture(obs["capture"], client)
-        if remote:
-            payload["body_ref"] = manifest.get("body_ref")
-            capture_hash = "article_text_sha256" if payload["body_ref"] else "html_sha256"
-            payload["content_hash"] = manifest.get(capture_hash) or payload["content_hash"]
-            payload["captured_at"] = manifest.get("captured_at") or now_iso
+        manifest = await preservation.preserve_capture(obs["capture"], client)
         payload.update({
             "capture_manifest_path": manifest["manifest_path"],
             "capture_manifest_sha256": manifest["manifest_sha256"],
@@ -500,15 +480,10 @@ async def _first_capture_payload(obs: dict, res: dict, now_iso: str,
         })
         # HTML referencing an unavailable image is insufficient evidence for an
         # image-only article. Keep the partial manifest, but retry first capture.
-        has_text = bool(payload.get("body_ref")) if remote else bool(text)
-        if not has_text and not manifest.get("media_saved"):
-            if remote:
-                # Keep retry diagnostics without replacing a previous local
-                # partial manifest or creating an empty remote version.
-                return {"reason": "image-only article media unavailable"}
+        if not text and not manifest.get("media_saved"):
             payload.pop("captured_at")
             payload.pop("content_hash")
-        elif remote:
+        elif COLLECTOR_ORIGINALS_ONLY:
             payload["selected_at"] = now_iso
             payload["selection_reason"] = None
     return payload
@@ -519,27 +494,6 @@ def _enqueue_wayback(url: str) -> None:
         wayback_enqueue(url)
     except Exception as e:
         logger.warning(f"[collector] wayback enqueue 실패 {url}: {e}")
-
-
-async def _recover_uploaded(db, row: dict) -> bool:
-    """Finish an interrupted Drive commit even if the post has since changed."""
-    from services.capture_bundles import find_snapshot
-    snapshot = await asyncio.to_thread(find_snapshot, row["url"], db)
-    if snapshot is None:
-        return False
-    fields = {
-        "body_ref": snapshot["body_ref"], "captured_at": snapshot["captured_at"],
-        "capture_manifest_path": snapshot["manifest_path"],
-        "capture_manifest_sha256": snapshot["manifest_sha256"],
-        "capture_state": snapshot["state"], "content_hash": (
-            snapshot["article_text_sha256"] if snapshot["body_ref"] else snapshot["html_sha256"]),
-        "selected_at": snapshot["captured_at"], "selection_reason": None,
-    }
-    saved = (db.table("captured_posts").update(fields).eq("id", row["id"])
-             .is_("body_ref", "null").is_("body_text", "null").is_("captured_at", "null").execute().data)
-    if saved:
-        _enqueue_wayback(row["url"])
-    return bool(saved)
 
 
 async def _capture(db, source: str, feed_url: str, item: dict,
@@ -559,8 +513,6 @@ async def _capture(db, source: str, feed_url: str, item: dict,
         return True
     if current.get("selection_reason"):
         return None
-    if drive_store.configured() and await _recover_uploaded(db, current):
-        return True
     if current.get("status") == "deleted" and current.get("http_code") in (404, 410):
         return False
     obs = await fetch_observation(url, client, capture_text=True, capture_artifacts=True)
@@ -572,7 +524,7 @@ async def _capture(db, source: str, feed_url: str, item: dict,
         if capture and not (capture.get("captured_at") or capture.get("selection_reason")):
             res = {"status": "error", "http_code": obs.get("http_code"),
                    "reason": "image-only article media unavailable", "baseline": None}
-    except drive_store.DriveError:
+    except preservation.CaptureStorageFull:
         raise
     except Exception:
         logger.exception("[collector] artifact 저장 실패: %s", source)
@@ -584,7 +536,7 @@ async def _capture(db, source: str, feed_url: str, item: dict,
     if res["status"] == "deleted" and not current.get("deleted_at"):
         row["deleted_at"] = now_iso
     vsrc = obs.get("text") or item.get("summary") or ""
-    if _promotion_cols(db):
+    if _tracking_cols(db):
         row["volatility_score"] = predict_volatility(item.get("title"), vsrc, url)["score"]
         if res["status"] == "deleted" and res.get("http_code") in (404, 410):
             row["hard_deleted_at"] = current.get("hard_deleted_at") or now_iso
@@ -593,7 +545,7 @@ async def _capture(db, source: str, feed_url: str, item: dict,
     try:
         query = (db.table("captured_posts").update(row).eq("url", url)
                  .is_("captured_at", "null").is_("body_text", "null"))
-        if drive_store.configured():
+        if COLLECTOR_ORIGINALS_ONLY:
             query = query.is_("body_ref", "null")
             if not capture.get("captured_at"):
                 query = query.is_("selection_reason", "null")
@@ -622,7 +574,6 @@ async def poll_feeds(client: httpx.AsyncClient) -> dict:
     discovered = 0
     skipped_ads = 0
     reviewed_only = 0
-    remote = drive_store.configured()
     scheduled_urls: set[str] = set()
 
     # 매 주기 시작점 회전: 신규 출처가 예산보다 많아져도 뒤쪽 피드를 굶기지 않는다.
@@ -654,7 +605,7 @@ async def poll_feeds(client: httpx.AsyncClient) -> dict:
                 if not items:
                     result["error"] = "목록에서 글을 찾지 못했습니다. 접근 제한 또는 목록 구조를 확인해 주세요."
                 urls = [it["url"] for it in items]
-                existing = _existing_urls(db, urls) if urls else set()
+                existing = await asyncio.to_thread(_existing_urls, db, urls) if urls else set()
                 for it in items:
                     if it["url"] in existing or it["url"] in scheduled_urls:
                         continue
@@ -668,7 +619,7 @@ async def poll_feeds(client: httpx.AsyncClient) -> dict:
                     if va["hard_negative"]:
                         skipped_ads += 1
                         continue
-                    if remote:
+                    if COLLECTOR_ORIGINALS_ONLY:
                         it["_priority"] = originality.evaluate(it.get("title"), it.get("summary")).score
                     else:
                         it["_priority"] = va["score"] + predict_volatility(
@@ -679,7 +630,7 @@ async def poll_feeds(client: httpx.AsyncClient) -> dict:
                 new_items = kept
                 # Persist every eligible discovery before consuming capture budget.
                 # Backlog survives feeds changing, application restart, and failures.
-                discovery.enqueue(db, source, feed_url, new_items)
+                await asyncio.to_thread(discovery.enqueue, db, source, feed_url, new_items)
         except Exception:
             # 한 사이트의 구조 변경/파싱 실패가 다른 출처의 수집을 막지 않는다.
             logger.exception("[collector] 목록 처리 실패: %s", source)
@@ -691,11 +642,11 @@ async def poll_feeds(client: httpx.AsyncClient) -> dict:
     # 2) Drain the durable backlog, including posts no longer present in any feed.
     # Source cooldowns and attempt order are persisted, so restarts stay fair.
     budget = max(0, COLLECTOR_MAX_CAPTURE_PER_CYCLE)
-    available = not remote or await _storage_available()
+    available = await _storage_available()
     per_source = []
     if available and budget:
         per_source = await asyncio.to_thread(discovery.ready, db, [source for source, _ in feeds],
-                                             budget, rank_originals=remote)
+                                             budget, rank_originals=COLLECTOR_ORIGINALS_ONLY)
     captured = 0
     idx = [0] * len(per_source)
     progressed = True
@@ -718,9 +669,8 @@ async def poll_feeds(client: httpx.AsyncClient) -> dict:
                 result["attempted"] += 1
             try:
                 success = await _capture(db, source, feed_url, it, client)
-            except drive_store.DriveError:
-                # Retain all outstanding work. A destination outage is shared
-                # across sources and tells us nothing about a post's status.
+            except preservation.CaptureStorageFull:
+                # 저장 공간 부족은 출처의 장애가 아니다. 다음 주기까지 큐를 보존한다.
                 discovery.defer_storage(db, it)
                 available = False
                 budget = 0
@@ -754,7 +704,7 @@ async def poll_feeds(client: httpx.AsyncClient) -> dict:
             budget -= 1
             await _sleep_jitter()
 
-    if remote:
+    if COLLECTOR_ORIGINALS_ONLY:
         await asyncio.to_thread(_refresh_selection_count, db)
     return {"discovered": discovered, "captured": captured, "skipped_ads": skipped_ads,
             "reviewed_only": reviewed_only, "storage_available": available,
@@ -766,17 +716,11 @@ async def recheck_captured_batch(batch_size: int = COLLECTOR_RECHECK_BATCH, *,
     """만기 도래한 captured_posts 를 재검사해 삭제/변화를 감지(적응형 due 순). 검사 수 반환.
     tracker 와 동일하게 hard(404/410) deleted 만 큐에서 영구 제외하고, soft 는 정정 위해 유지."""
     db = get_db()
-    promo_state = _promotion_cols_state(db)
-    if promo_state is None:
-        # 프로브 일시 불명 상태로 배치를 진행하면, 이 배치에서 감지된 hard 삭제가
-        # hard_deleted_at 없이 기록되고 그 행은 큐를 영영 떠나 승격 후보가 비가역적으로
-        # 유실된다. 이번 주기는 건너뛰고 다음 주기에 재판별한다(수집 지연 << 유실).
-        logger.warning("[collector] 승격 컬럼 판별 일시 실패 — hard 삭제 기록 유실 방지를 위해 "
-                       "이번 재검사 주기 건너뜀")
+    has_tracking_cols = _tracking_cols_state(db)
+    if has_tracking_cols is None:
+        logger.warning("[collector] 추적 컬럼 확인 실패로 확정 삭제 시각 기록을 다음 주기로 연기")
         return 0
-    promo = promo_state
-    remote = drive_store.configured()
-    if remote and storage_available is None:
+    if storage_available is None:
         storage_available = await _storage_available()
     now_iso = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
     cols = (
@@ -784,9 +728,9 @@ async def recheck_captured_batch(batch_size: int = COLLECTOR_RECHECK_BATCH, *,
         "baseline_final_url,baseline_len,baseline_hash,"
         "baseline_del_match,baseline_blk_match,baseline_at"
     )
-    if promo:
+    if has_tracking_cols:
         cols += ",hard_deleted_at"
-    if remote:
+    if COLLECTOR_ORIGINALS_ONLY:
         cols += ",body_ref"
     disabled_domains = {
         source["domain"] for source in COMMUNITY_SOURCES if not source["enabled"]
@@ -805,10 +749,13 @@ async def recheck_captured_batch(batch_size: int = COLLECTOR_RECHECK_BATCH, *,
         # through previously captured rows. Existing evidence stays untouched.
         if disabled_domains:
             query = query.not_.in_("source", sorted(disabled_domains))
-        if remote:
+        if COLLECTOR_ORIGINALS_ONLY:
             query = query.is_("selection_reason", "null")
-            if not storage_available:
-                query = query.or_("body_ref.not.is.null,body_text.not.is.null,captured_at.not.is.null")
+        if not storage_available:
+            saved = "body_text.not.is.null,captured_at.not.is.null"
+            if COLLECTOR_ORIGINALS_ONLY:
+                saved += ",body_ref.not.is.null"
+            query = query.or_(saved)
         resp = query.execute()
     except Exception as e:
         logger.warning(f"[collector] recheck 조회 실패: {e}")
@@ -824,16 +771,8 @@ async def recheck_captured_batch(batch_size: int = COLLECTOR_RECHECK_BATCH, *,
     async with httpx.AsyncClient(max_redirects=MAX_REDIRECTS) as client:
         for row in rows:
             needs_capture = not (row.get("captured_at") or row.get("body_text") or row.get("body_ref"))
-            if needs_capture and remote:
-                if not storage_available:
-                    continue
-                try:
-                    if await _recover_uploaded(db, row):
-                        discovery.resolve(db, row["url"], "captured")
-                        continue
-                except drive_store.DriveError:
-                    storage_available = False
-                    continue
+            if needs_capture and not storage_available:
+                continue
             obs = await fetch_observation(row["url"], client, capture_text=needs_capture,
                                           capture_artifacts=needs_capture)
             checked += 1
@@ -851,7 +790,7 @@ async def recheck_captured_batch(batch_size: int = COLLECTOR_RECHECK_BATCH, *,
                     if capture and not (capture.get("captured_at") or capture.get("selection_reason")):
                         res = {"status": "error", "http_code": obs.get("http_code"),
                                "reason": "image-only article media unavailable", "baseline": None}
-                except drive_store.DriveError:
+                except preservation.CaptureStorageFull:
                     storage_available = False
                     continue
                 except Exception:
@@ -865,10 +804,8 @@ async def recheck_captured_batch(batch_size: int = COLLECTOR_RECHECK_BATCH, *,
             if res["status"] == "deleted" and prev != "deleted":
                 upd["deleted_at"] = ni
                 newly_deleted += 1
-            # hard 삭제(404/410)는 *확정 삭제* — promoter 자동 승격의 유일한 게이트 신호.
-            # soft(본문패턴/리다이렉트/급감)는 오탐 자가정정 가능성이 있어 절대 승격 신호로
-            # 쓰지 않는다(tracker/threshold 의 hard-only 원칙과 일관). 최초 1회만 기록.
-            if (promo and res["status"] == "deleted"
+            # 일시적인 본문 변화는 제외하고 HTTP 404/410 최초 확인 시각만 기록한다.
+            if (has_tracking_cols and res["status"] == "deleted"
                     and res.get("http_code") in (404, 410)
                     and not row.get("hard_deleted_at")):
                 upd["hard_deleted_at"] = ni
@@ -877,7 +814,7 @@ async def recheck_captured_batch(batch_size: int = COLLECTOR_RECHECK_BATCH, *,
                 query = db.table("captured_posts").update(upd).eq("id", row["id"])
                 if capture:
                     query = query.is_("captured_at", "null").is_("body_text", "null")
-                if remote and needs_capture:
+                if COLLECTOR_ORIGINALS_ONLY and needs_capture:
                     query = query.is_("body_ref", "null")
                     if not capture.get("captured_at"):
                         query = query.is_("selection_reason", "null")
@@ -896,8 +833,8 @@ async def recheck_captured_batch(batch_size: int = COLLECTOR_RECHECK_BATCH, *,
 
     if newly_deleted or newly_hard:
         logger.info(f"[collector] captured {newly_deleted}건 새로 삭제 감지"
-                    f"(hard 확정 {newly_hard}건 → 승격 후보)")
-    if remote:
+                    f"(hard 확정 {newly_hard}건)")
+    if COLLECTOR_ORIGINALS_ONLY:
         await asyncio.to_thread(_refresh_selection_count, db)
     return checked
 

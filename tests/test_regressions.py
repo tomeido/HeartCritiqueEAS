@@ -3,34 +3,9 @@
 각 테스트는 이전에 고친 구체적 버그가 되살아나지 않게 불변식을 못 박는다.
 """
 
-import services.llm as llm
 import services.tracker as tracker
 import services.ratelimit as rl
 from routers.feed import _attr
-
-
-# ── NO_FIT 산문 오탐 (문학적 도입부를 거부로 오인) ───────────────────────────
-def test_no_fit_detects_true_refusals():
-    for t in [
-        "적합한 글이 없습니다.",
-        "관련된 제보를 찾을 수 없습니다",
-        "해당하는 사연 없음",
-        "마땅한 미담이 없네요",
-        "NO_FIT",
-        "**NO_FIT**",
-        "- NO_FIT 적합한 글 없음",
-    ]:
-        assert llm._is_no_fit(t) is True, f"진짜 거부인데 미탐: {t!r}"
-
-
-def test_no_fit_ignores_literary_openings():
-    # 큐레이터 명사 + 부정이 섞인 정상 서사 도입부는 거부로 오인하면 안 된다.
-    for t in [
-        "마땅한 사연 없을 줄 알았던 골목에서, 한 시민이 노인을 부축했다.",
-        "관련된 이야기 찾을 수 없던 늦은 밤, 누군가 우산을 씌워줬다는 글이 올라왔다.",
-        "오늘 아침 출근길에 있었던 따뜻한 이야기입니다.",
-    ]:
-        assert llm._is_no_fit(t) is False, f"정상 본문 오탐: {t!r}"
 
 
 # ── EUC-KR/CP949 디코딩 (한글 깨짐으로 삭제 미탐) ────────────────────────────

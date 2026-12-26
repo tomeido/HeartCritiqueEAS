@@ -4,7 +4,7 @@
 CONTEXT.md 핵심 가치: 대기업 자본력에 삭제되는 Web2 커뮤니티의 사각지대 박제.
 
 흐름:
-  1. 새 스토리 생성 시 register_citations() 가 모든 출처 URL 을 DB 에 등록
+  1. 출처가 누락된 글을 조회하거나 재검사할 때 register_citations()로 복구
   2. 백그라운드 루프가 주기적으로 N 건씩 HTTP GET 재방문
   3. 첫 생존 확인 시 '기준선'(최종 URL·본문 길이·표식 유무)을 캡처하고,
      이후 재방문에서는 *기준선 대비 변화*(다른 URL 로 리다이렉트 / 본문 급감 /
@@ -70,7 +70,7 @@ def _is_missing_column_error(e: Exception, col: str) -> bool:
     """PostgREST '컬럼 없음'(42703/PGRST204) 판별 — 마이그레이션 미적용과 일시 오류 구분.
     스키마 프로브(_adaptive_supported 류)가 일시적 연결오류를 '미설치'로 영구 캐시하면
     재시작 전까지 기능이 조용히 꺼지므로, 영구 캐시는 이 판별을 통과할 때만 한다.
-    tracker/collector/promoter 가 공유(최하층 모듈이라 import 사이클 없음)."""
+    tracker/collector 가 공유(최하층 모듈이라 import 사이클 없음)."""
     msg = str(e).lower()
     return ("42703" in msg or "pgrst204" in msg
             or "does not exist" in msg or "could not find" in msg
@@ -110,7 +110,7 @@ _BLOCKED_HOSTNAMES = {"localhost", "uploader", "app", "db"}
 
 
 def _is_safe_url(url: str) -> tuple[bool, str, str]:
-    """citation URL 은 LLM/Tavily 가 만든 비신뢰 값이다. 서버가 GET 하기 전에
+    """citation URL 은 외부에서 수집한 비신뢰 값이다. 서버가 GET 하기 전에
     스킴(http/https)과 호스트(사설·루프백·링크로컬·내부서비스 아님)를 검증해 SSRF 차단.
     DNS resolve 후 IP 대역까지 본다.
 
@@ -685,7 +685,7 @@ def register_citations(story_id: str, citations: list,
     """새 스토리의 citations URL 들을 추적 테이블에 등록 (멱등).
 
     witnessed_at/witnessed_hash: 다른 관측 경로(collector)가 '살아있는 원본'을 직접
-    목격한 증거(captured_at·content_hash)를 기준선으로 승계한다. 승격(promoter) 글의
+    목격한 증거(captured_at·content_hash)를 기준선으로 승계한다. 과거 캡처에서 복원된 글의
     죽은 원본 URL 은 tracker 첫 접촉이 이미 404 라 스스로 기준선을 잡을 수 없는데,
     목격 없는 404 는 '목격한 삭제만 임계값 인하' 게이트(threshold.count_citation_signals)
     에서 제외되므로, collector 의 목격을 물려줘야 임계값 인하가 정당하게 작동한다.

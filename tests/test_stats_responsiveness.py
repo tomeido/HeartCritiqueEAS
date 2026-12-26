@@ -13,10 +13,7 @@ from routers import stats
 def test_dashboard_queries_leave_event_loop_responsive_and_share_cache(monkeypatch, endpoint):
     monkeypatch.setattr(stats, "_stats_cache", {"value": None, "expires_at": 0.0})
     monkeypatch.setattr(stats, "_ts_cache", {})
-    for name in (
-        "get_hunter_status", "get_collector_status", "get_promoter_status",
-        "get_wayback_status", "get_proxy_status",
-    ):
+    for name in ("get_collector_status", "get_wayback_status", "get_proxy_status"):
         monkeypatch.setattr(stats, name, lambda: {})
     monkeypatch.setattr(stats, "get_dynamic_base_threshold", lambda: {
         "threshold": 3, "active_voters": 0, "dynamic": False,

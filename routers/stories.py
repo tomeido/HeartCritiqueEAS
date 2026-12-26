@@ -1,16 +1,15 @@
 import asyncio
+import hashlib
 import logging
-import os
 import re
 import uuid
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
 
 from services.archive import PENDING_MARKER
 from services.db import get_db
-from services.hunter import count_recent_pending
-from services.llm import generate
-from services.ratelimit import check_recheck_ratelimit, check_story_ratelimit
+from services.ratelimit import check_recheck_ratelimit
 from services.threshold import (
     DEFAULT_THRESHOLD,
     compute_effective_threshold,
@@ -26,9 +25,6 @@ from services.wayback import get_wayback_map
 
 router = APIRouter(prefix="/api")
 logger = logging.getLogger(__name__)
-
-# 미박제 글 전역 상한 — 익명 생성이 DB/디스크를 무한 적재하지 못하게 (hunter 와 별개 한도)
-STORY_MAX_PENDING = int(os.environ.get("STORY_MAX_PENDING", "50"))
 
 # 목록(list_stories)용 컬럼. 캡처 승격(009)·가치 점수(012) 컬럼은 미적용 환경에서 400
 # 나므로 한 번 시도 후 실패하면 해당 묶음만 빼고 폴백, 그 결과를 캐시한다(매 요청 이중질의 방지).
@@ -101,77 +97,6 @@ def _augment_with_status(story: dict, status_by_url: dict, wayback_by_url: dict 
     return story
 
 
-@router.post("/story")
-async def create_story(request: Request, category: str | None = None):
-    if category and category not in ("kindness", "critique"):
-        raise HTTPException(400, "category는 kindness 또는 critique만 허용")
-
-    # 레이트리밋: 무인증 생성 엔드포인트의 비용 폭탄·DoS 방어
-    allowed, retry_after, reason = check_story_ratelimit(request)
-    if not allowed:
-        raise HTTPException(
-            429, f"요청이 너무 많습니다. {reason}. {retry_after}초 후 다시 시도하세요.",
-            headers={"Retry-After": str(retry_after)},
-        )
-
-    # 미박제 글 전역 상한: 익명 남용으로 인한 무한 적재 차단
-    pending = await asyncio.to_thread(count_recent_pending)
-    if pending >= STORY_MAX_PENDING:
-        raise HTTPException(
-            503, f"미박제 글이 한도({STORY_MAX_PENDING})에 도달했습니다. "
-                 f"기존 글에 투표해 박제가 진행된 뒤 다시 시도하세요.",
-        )
-
-    try:
-        result = await asyncio.to_thread(generate, category)
-    except Exception as e:
-        # 원시 예외 텍스트(내부 upstream URL·provider 응답본문)를 클라이언트에 그대로
-        # 노출하지 않는다 — 서버에만 로깅하고 일반 메시지로 응답.
-        logger.warning(f"[story] 생성 실패: {e!r}")
-        raise HTTPException(503, "이야기 생성에 일시적으로 실패했습니다. 잠시 후 다시 시도하세요.")
-
-    # 적합성 게이트: 검색 결과에 진짜 해당 카테고리 글이 없으면 빈 본문을 박제하지 않고
-    # 503 으로 알린다(잠시 후 재시도 유도). no_fit 응답을 INSERT 하면 안 된다.
-    if result.get("no_fit") or not (result.get("body") or "").strip():
-        raise HTTPException(
-            503, "지금은 박제할 만한 적합한 글을 찾지 못했습니다. 잠시 후 다시 시도하세요.",
-        )
-
-    gap = result.get("gap_data") or {}
-    db = get_db()
-    resp = db.table("stories").insert({
-        "category": result["category"],
-        "body": result["body"],
-        "citations": result["citations"],
-        "search_queries": result["search_queries"],
-        "vote_count": 0,
-        "gap_score": gap.get("gap_score"),
-        "community_count": gap.get("community_count"),
-        "news_count": gap.get("news_count"),
-        "poetic_reason": result.get("poetic_reason"),
-        "volatility_score": result.get("volatility_score"),
-    }).execute()
-    story_id = resp.data[0]["id"]
-
-    # 새 citation 들을 추적 테이블에 등록 (백그라운드 루프가 곧 검사함)
-    await asyncio.to_thread(register_citations, story_id, result["citations"])
-
-    return {
-        "story_id": story_id,
-        "category": result["category"],
-        "text": result["text"],
-        "body": result["body"],
-        "citations": result["citations"],
-        "provider": result["provider"],
-        "model": result["model"],
-        "gap_score": gap.get("gap_score"),
-        "community_count": gap.get("community_count"),
-        "news_count": gap.get("news_count"),
-        "poetic_reason": result.get("poetic_reason"),
-        "volatility_score": result.get("volatility_score"),
-    }
-
-
 # 검색어 정제: PostgREST or_/ilike 구조 문자(* % _ , ( ) \ ")를 제거해 필터 깨짐·와일드카드
 # 인젝션을 막고 정제된 부분일치 키워드만 남긴다(길이 상한 80). 한글·영문·공백·하이픈은 보존.
 _SEARCH_STRIP_RE = re.compile(r'[%_,()*\\"]+')
@@ -201,7 +126,7 @@ def _get_list_status_map(db, story_ids: list[str]) -> dict:
 
 
 @router.get("/stories")
-def list_stories(limit: int = 50, q: str | None = None):
+def list_stories(request: Request, limit: int = 50, q: str | None = None):
     # Supabase/로컬 DB 와 동적 임계값 조회는 동기 API다. FastAPI 의 작업 스레드에서
     # 전체 읽기를 실행해 첫 목록을 읽는 동안 다른 요청의 이벤트 루프를 막지 않는다.
     global _capture_cols_ok
@@ -295,7 +220,23 @@ def list_stories(limit: int = 50, q: str | None = None):
         s["effective_threshold"] = eff["threshold"]
         s["urgency"] = eff["urgency"]
         s["default_threshold"] = DEFAULT_THRESHOLD
-    return stories
+    # 로컬·Supabase 모두 JSON 값만 반환한다. 작업 스레드에서 한 번만 직렬화하고
+    # 투표·출처 상태까지 포함한 실제 결과가 같을 때만 브라우저가 본문을 재사용한다.
+    response = JSONResponse(stories)
+    if q:
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    # 프록시가 gzip/zstd로 인코딩해도 같은 표현으로 비교할 수 있는 약한 ETag.
+    tag = f'"{hashlib.blake2s(response.body, digest_size=16).hexdigest()}"'
+    headers = {"ETag": "W/" + tag, "Cache-Control": "private, no-cache"}
+    for value in request.headers.getlist("if-none-match"):
+        if value.strip() == "*" or any(
+            part.strip().removeprefix("W/") == tag for part in value.split(",")
+        ):
+            return Response(status_code=304, headers=headers)
+    response.headers.update(headers)
+    return response
 
 
 @router.get("/stories/{story_id}")
@@ -364,26 +305,3 @@ async def manual_recheck(story_id: str, request: Request):
 
     status_map = await asyncio.to_thread(get_status_map, [story_id])
     return {"checked": n, "statuses": status_map.get(story_id, {})}
-
-
-# 수동 승격(어드민): captured_posts 의 한 글을 공개 스토리로 올린다. critique 캡처는
-# 기본 자동 승격이 막혀 pending_review 로 쌓이므로, 운영자가 검토 후 이 경로로 공개한다.
-# ADMIN_TOKEN 미설정이면 엔드포인트 자체를 숨긴다(404). PII 게이트는 수동에서도 유지된다.
-ADMIN_TOKEN = os.environ.get("ADMIN_TOKEN", "").strip()
-
-
-@router.post("/admin/promote")
-async def admin_promote(request: Request, url: str, category: str | None = None):
-    import secrets
-    if not ADMIN_TOKEN:
-        raise HTTPException(404, "Not Found")
-    token = request.headers.get("x-admin-token", "")
-    if not secrets.compare_digest(token, ADMIN_TOKEN):
-        raise HTTPException(403, "권한이 없습니다")
-    if category and category not in ("kindness", "critique"):
-        raise HTTPException(400, "category는 kindness 또는 critique만 허용")
-    from services.promoter import promote_captured_url
-    res = await promote_captured_url(url, category)
-    if not res.get("ok"):
-        raise HTTPException(409, res.get("reason") or "승격 실패")
-    return res

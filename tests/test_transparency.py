@@ -129,8 +129,9 @@ def test_gateway_allowlist():
 # ── build_snapshot 핵심 약속 노출 ─────────────────────────────────────────────
 def test_snapshot_exposes_core_promises():
     snap = build_snapshot()
-    # hard-only 승격 트리거 약속
-    assert "404/410" in snap["promotion_gates"]["trigger"]
+    assert snap["modules"]["collector"]["originals_public"] is False
+    assert "generation_gates" not in snap and "promotion_gates" not in snap
+    assert {"hunter", "promoter"}.isdisjoint(snap["modules"])
     # 점수는 결정 미주입 약속
     assert any("박제 결정" in s or "점수" in s for s in snap["data_policy"]["never_done"])
     # raw 본문 비공개 약속
@@ -145,5 +146,3 @@ def test_snapshot_exposes_core_promises():
     assert snap["threshold_policy"]["default"] >= 1
     # 서명 알고리즘 명시(검증 재현 가능성)
     assert "secp256k1" in snap["archive"]["signature_algorithm"]
-    # PII 게이트 종류 공개
-    assert "rrn" in snap["promotion_gates"]["pii_gate"]

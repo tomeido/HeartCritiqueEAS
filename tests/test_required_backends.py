@@ -13,6 +13,9 @@ import importlib.abc
 import os
 import sys
 
+# Each child injects exactly one failure, regardless of the parent's fallback settings.
+os.environ["NATIVE_TEXT_ENABLED"] = "true"
+os.environ["LOCAL_DB_ENGINE"] = "turso"
 scenario, module_name, *extra_tests = sys.argv[1:]
 if scenario in ("missing", "broken"):
     class BlockImport(importlib.abc.MetaPathFinder):

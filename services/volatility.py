@@ -1,10 +1,6 @@
 """
 삭제확률 예측기 (Predictive Volatility Scorer).
 
-배경: 지금까지 '휘발성 점수'는 LLM 이 *검색으로 찾은 글*을 스스로 매긴 self-rating 이었다.
-검색(Tavily/Google)은 구조적으로 indexed·durable 한 인기글(개념글/베스트)만 돌려주므로,
-그 위에서 LLM 이 "이 글은 곧 사라질 것 같다"고 추정해봐야 순환논리다(실제로는 안 지워지는 글).
-
 이 모듈은 글의 *관측 가능한 신호*만으로 '삭제될 확률'을 결정적(deterministic)으로 예측한다.
 한국 커뮤니티에서 글이 실제로 삭제되는 경로를 신호로 환원한다:
   · 자본력 법적압박(명예훼손) → 기업/오너 실명 + 고발 어휘가 함께 있는 글이 takedown 1순위
@@ -18,8 +14,7 @@
   · 보수적 디폴트: 신호가 없으면 낮게(과대평가로 멀쩡한 글을 박제 후보로 올리지 않게).
   · 카테고리 차등: critique(비위 폭로)는 삭제 압력이 본질, kindness(미담)는 대체로 durable.
     단 kindness 도 '사인(私人) 신상 노출' 정황이면 자삭 위험이 높다.
-  · 환각·법적 가드레일과 독립: 여긴 *선택/우선순위* 신호만 만든다. 공개 본문은 LLM 익명
-    재작성을 거치며, 박제 임계값 인하는 여전히 tracker 의 hard 삭제 신호만 쓴다.
+  · 점수는 캡처 우선순위에만 사용하며 박제 임계값에는 반영하지 않는다.
 
 순수 표준 라이브러리만 사용(외부 의존성 없음) — import 안전.
 """
@@ -133,8 +128,6 @@ W_FRESH_72H         = _w("FRESH_72H", 1)
 # kindness 는 기업-고발 축이 삭제로 잘 이어지지 않으므로 기본 감산(사인 노출 정황은 예외).
 KINDNESS_BASE_PENALTY = _w("KINDNESS_PENALTY", 2)
 
-# 승격(공개 박제 후보) 게이트로 쓸 '확실한 삭제위험' 판정.
-PROMOTE_HARD_THRESHOLD = _w("PROMOTE_HARD", 6)
 
 
 def predict_volatility(
@@ -150,7 +143,7 @@ def predict_volatility(
       score      : 0~10 (높을수록 곧 삭제될 가능성 큼)
       signals    : 발화한 신호 라벨 목록(설명/UI/로그용)
       components : 각 축의 기여 점수(디버깅/튜닝용)
-      hard       : '확실한 삭제위험'(기업+고발 동반 또는 법적/압박 정황) — 승격 게이트용
+      hard       : '확실한 삭제위험'(기업+고발 동반 또는 법적/압박 정황)
       source_risk: 게시판 prior
 
     age_hours=None 이면 신선도 축은 중립(검색 경로는 정확한 게시 시각을 모름).
@@ -231,7 +224,7 @@ def predict_volatility(
 
     score = max(0, min(10, score))
 
-    # '확실한 삭제위험': 명예훼손 동반 폭로 or 실제 압박/법적 정황. 승격 게이트에 사용.
+    # '확실한 삭제위험': 명예훼손 동반 폭로 or 실제 압박/법적 정황.
     hard = bool((has_entity and has_accusation) or has_pressure or has_legal)
 
     return {

@@ -142,7 +142,7 @@ def test_or_filter_nested_and_not_in(db):
     assert {row["url"] for row in r2.data} == {"https://a", "https://c", "https://d"}
 
 
-def test_hunter_or_pending_filter(db):
+def test_or_pending_filter(db):
     _mk_story(db)                                     # arweave_tx_id NULL
     _mk_story(db, arweave_tx_id="__pending__")
     _mk_story(db, arweave_tx_id="realtx", archived_at="2026-07-01T00:00:00+00:00")
@@ -172,7 +172,7 @@ def test_order_pg_null_defaults_and_nullsfirst(db):
     # PG 기본: DESC → NULLS FIRST (feed archived.xml 의존)
     r = db.table("stories").select("id").order("archived_at", desc=True).execute()
     assert [x["id"] for x in r.data] == [a["id"], c["id"], b["id"]]
-    # 명시적 nullsfirst=False → NULLS LAST (promoter value_score desc)
+    # 명시적 nullsfirst=False → NULLS LAST (value_score desc)
     r2 = (db.table("stories").select("id")
           .order("archived_at", desc=True, nullsfirst=False).execute())
     assert [x["id"] for x in r2.data] == [c["id"], b["id"], a["id"]]

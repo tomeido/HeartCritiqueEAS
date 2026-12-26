@@ -22,12 +22,9 @@ data/
 scratch/
 
 # 레거시/문서/테스트 — 런타임에 불필요
-api/
-agent.py
 tests/
 migrations/
 *.md
 supabase_schema.sql
 supabase_reset.sql
-vercel.json
 .claude/

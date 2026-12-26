@@ -1,7 +1,7 @@
 """Deterministic first-stage significance scoring.
 
 Every value describes the event, never a participant. The weights remain
-explicit and auditable so an LLM can later become an optional second stage.
+explicit and auditable.
 """
 
 from __future__ import annotations

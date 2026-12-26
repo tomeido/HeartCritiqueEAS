@@ -1,9 +1,7 @@
 """
 오래된 미박제 글 자동 정리 (Story Cleanup).
 
-미박제(arweave_tx_id IS NULL) 글은 hunter.count_recent_pending() 의 7일 윈도우에서만
-빠질 뿐 DB 에는 영원히 남아 무한 누적된다. 영구 박제는 Arweave 에 올라간 글뿐이고,
-투표로 선택받지 못한 후보는 일정 기간 뒤 만료시키는 것이 타임캡슐 설계 철학과도 부합한다.
+투표 임계값에 미달한 비보존 후보를 설정된 기간이 지나면 정리한다.
 
 - 대상: arweave_tx_id IS NULL  AND  created_at < now - CLEANUP_AGE_DAYS
         AND  vote_count <= CLEANUP_MAX_VOTES  AND  from_capture = false
@@ -36,7 +34,7 @@ CLEANUP_MAX_VOTES = int(
     os.environ.get("STORY_CLEANUP_MAX_VOTES", str(max(0, DEFAULT_THRESHOLD - 1)))
 )
 CLEANUP_INTERVAL_SEC = int(os.environ.get("STORY_CLEANUP_INTERVAL_SEC", "21600"))  # 6시간
-# 부팅 안정화 + tracker/hunter 와 시간 분산
+# 부팅 안정화 + tracker 와 시간 분산
 CLEANUP_INITIAL_DELAY_SEC = int(os.environ.get("STORY_CLEANUP_INITIAL_DELAY_SEC", "120"))
 # .in_() 는 ID 를 URL 에 나열하므로, 대량 후보 시 URI 한도 초과(414)를 막으려 배치로 끊는다.
 CLEANUP_BATCH = int(os.environ.get("STORY_CLEANUP_BATCH", "200"))

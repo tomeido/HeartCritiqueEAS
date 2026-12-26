@@ -22,7 +22,7 @@ def db(request, monkeypatch):
     monkeypatch.setattr(collector, "get_db", lambda: database)
     monkeypatch.setattr(collector, "_source_results", {})
     monkeypatch.setattr(collector, "_feed_cursor", 0)
-    monkeypatch.setattr(collector, "_promo_cols_supported", None)
+    monkeypatch.setattr(collector, "_tracking_cols_supported", None)
     monkeypatch.setattr(collector, "_value_col_supported", None)
     monkeypatch.setattr(collector, "wayback_enqueue", lambda _: None)
 
@@ -316,3 +316,46 @@ def test_existing_database_additive_upgrade_preserves_rows(tmp_path, engine):
         row = upgraded.table("captured_posts").select("*").execute().data[0]
         assert row["body_text"] == "keep original" and row["capture_manifest_path"] is None
         assert upgraded.table("discovery_queue").select("id").execute().data == []
+
+
+def test_summary_counts_only_unfinished_and_matches_postgrest_path(db):
+    class Proxy:
+        table = db.table
+
+    assert discovery.summary(db) == {
+        "queue_pending": 0, "queue_retry": 0, "queue_oldest_at": None,
+    }
+    for i, status in enumerate(["captured", "deleted", "retry", "queued", "capturing", "retry"]):
+        queue_row(db, f"https://example.com/{i}", status=status,
+                  first_seen=(NOW + timedelta(hours=i)).isoformat())
+    result = discovery.summary(db)
+    assert result == discovery.summary(Proxy())
+    assert result["queue_pending"] == 4
+    assert result["queue_retry"] == 2
+    assert datetime.fromisoformat(result["queue_oldest_at"]) == NOW + timedelta(hours=2)
+
+
+def test_discovery_reads_and_writes_off_event_loop(db, monkeypatch):
+    import threading
+
+    main_thread = threading.get_ident()
+    calls = []
+    monkeypatch.setattr(collector, "COMMUNITY_FEEDS", [("a", "https://a.example/rss")])
+    monkeypatch.setattr(collector, "COLLECTOR_MAX_CAPTURE_PER_CYCLE", 0)
+    monkeypatch.setattr(collector, "_parse_source", lambda *args: [item("https://a.example/1")])
+
+    async def feed(*args):
+        return b"feed", 200
+
+    def record(fn):
+        def observed(*args):
+            calls.append((fn.__name__, threading.get_ident()))
+            return fn(*args)
+        return observed
+
+    monkeypatch.setattr(collector, "_fetch_feed", feed)
+    monkeypatch.setattr(collector, "_existing_urls", record(collector._existing_urls))
+    monkeypatch.setattr(discovery, "enqueue", record(discovery.enqueue))
+    assert asyncio.run(collector.poll_feeds(None))["queue_pending"] == 1
+    assert [name for name, _ in calls] == ["_existing_urls", "enqueue"]
+    assert all(thread != main_thread for _, thread in calls)

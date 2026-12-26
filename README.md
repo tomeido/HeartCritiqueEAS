@@ -1,6 +1,6 @@
 # Heart & Critique (EAS-free Web2.5 Edition)
 
-AI 사냥개가 한국 커뮤니티 게시판에서 **삭제 위협받는 익명 글**(따뜻한 미담 또는 대기업 비위)을 길어 올리고, 소셜 로그인한 인간의 **투표**가 임계값에 도달하면 **Arweave에 박제**하는 Web2.5 타임캡슐 아카이브입니다.
+한국 커뮤니티의 공개 이야기를 읽고, 출처의 변화를 확인하고, 투표로 보존할 기록을 선택하는 아카이브입니다.
 
 > Supabase 없이도 돌아갑니다 — `SUPABASE_*` 를 비워두면 **내장 로컬 DB(기본 엔진: Rust 재작성 SQLite 인 [Turso Database](https://github.com/tursodatabase/turso)) + 게스트 인증**으로 자동 폴백됩니다([5-1b 참고](#1-b-supabase-없이-실행-로컬-모드--rust-db-엔진)). 기존 Supabase 데이터는 `scripts/migrate_supabase_to_local.py` 로 통째로 이전할 수 있습니다.
 
@@ -9,24 +9,21 @@ AI 사냥개가 한국 커뮤니티 게시판에서 **삭제 위협받는 익명
 AINSpace 주민형 archivist로의 전환을 위한 첫 vertical slice가 함께 제공됩니다. 현재
 `/.well-known/agent.json`은 A2A v1 Agent Card를, `/a2a`는 TheWitness JSON-RPC endpoint를
 제공합니다. Event/Memory 분리, deterministic significance, Recall, daily Chronicle과
-5개 SQLite 테이블이 구현되어 있으며 기존 Heart & Critique API는 그대로 보존됩니다.
+5개 SQLite 테이블이 구현되어 있으며 기존 이야기 조회 및 투표와 독립적으로 작동합니다.
 
 실행 및 메시지 예시는 [`docs/THEWITNESS.md`](docs/THEWITNESS.md)를 참고하세요.
 
 ---
 
-## 1. 프로젝트 철학 & 개요 (Philosophy & Goal)
+## 1. 공개 기록과 비공개 원문
 
-인터넷의 수많은 홍보(PR) 노이즈와 마케팅 찌라시 속에서 날것의 사실을 건져 올리는 **AI 사냥개(Scout/Critic)**와, 그 정보의 역사적 가치를 최종 판결하는 **인간 문지기(Gatekeeper)**가 결합한 온체인 타임캡슐 아카이브입니다.
-
-- **목표(Goal)**: 돈(투기성 토큰) 때문에 오염되는 예측 시장이나 대기업의 자본력에 의해 삭제되는 Web2 커뮤니티의 사각지대를 해결합니다.
-- **핵심 가치(Core Value)**: 인간 유저에게 지갑 연동, 가스비 결제 같은 Web3 진입 장벽을 강요하지 않으면서도, 소셜 로그인을 거친 인간의 '결단(투기 없는 순수한 가치 판단)'을 아위브(Arweave)에 영구 박제하여 데이터의 소유권과 영속성을 지킵니다.
-
+공개 목록은 `stories`의 기존 기록을 보여 줍니다. 검색과 공유, 투표, 출처 재검사와 서명 검증을 지원합니다.
+새 원문과 이미지는 별도의 비공개 저장소에 보관합니다. 원본 사이트에서 삭제되어도 공개 이야기로 전환하지 않습니다.
 ---
 
 ## 2. 시스템 아키텍처 (Architecture)
 
-유저의 UX는 완벽한 Web2 스타일을 따르고, 백엔드에서 AI 에이전트가 자율적으로 온체인 트랜잭션과 가스비를 처리합니다.
+사용자는 지갑 없이 투표할 수 있습니다. 서버는 투표가 임계값에 도달한 글의 서명과 업로드를 처리합니다.
 
 ```text
 [User] OAuth Social Login (Google) — Supabase 미설정 시 게스트 신원(HMAC 토큰) ➔ Vote 'Approve' (공론화 찬성)
@@ -54,20 +51,19 @@ Docker
 ├── app (Python/FastAPI :8000)
 │   ├── main.py               # FastAPI 진입점 + JSON-RPC A2A 엔드포인트
 │   ├── routers/
-│   │   ├── stories.py        # POST /api/story, GET /api/stories[/{id}]
+│   │   ├── stories.py        # GET /api/stories[/{id}]
 │   │   ├── votes.py          # POST /api/vote/{id}, GET /api/vote/{id}/status
 │   │   ├── auth.py           # POST /api/auth/guest — 로컬 모드 게스트 신원 발급(Supabase 모드에선 404)
 │   │   ├── stats.py          # GET /api/stats (대시보드 통계)
 │   │   ├── feed.py           # GET /feed/*.xml (Atom 피드: all/archived/extreme/deleted)
 │   │   └── transparency.py   # GET /api/transparency(정책 스냅샷), GET /api/verify/{id}(서명 검증)
 │   └── services/
-│       ├── llm.py            # Groq/Gemini 스토리 생성 파이프라인
-│       ├── hunter.py         # 자동 사냥꾼 — 주기적 스토리 자동 생성 루프
+│       ├── originality.py    # 원글 선별 기준
 │       ├── collector.py      # 선제 수집기 — RSS로 화제글 미리 캡처(본문+해시+삭제확률) → 삭제 감시
-│       ├── promoter.py       # ★ 캡처→공개 승격 — hard 삭제된 캡처글을 익명 문학 스토리로 공개(PII 게이트)
+│       ├── preservation.py   # HTML·이미지 로컬 저장 및 무결성 검증
 │       ├── volatility.py     # 삭제확률 예측기(결정적) — 캡처 우선순위·필터·UI 배지 랭킹 전용
-│       ├── value.py          # 아카이브 가치 스코어러(결정적) — 캡처/승격 우선순위·스팸 제외(docs/ARCHIVAL_CRITERIA.md)
-│       ├── pii.py            # 구조적 PII 스캐너 — 승격 공개 전 안전 게이트
+│       ├── value.py          # 아카이브 가치 스코어러(결정적) — 캡처 우선순위·스팸 제외(docs/ARCHIVAL_CRITERIA.md)
+│       ├── pii.py            # 구조화된 개인정보 패턴 검사 유틸리티
 │       ├── wayback.py        # Wayback 위임 박제 — IA Save Page Now 큐(원본 삭제 대비 외부 스냅샷)
 │       ├── proxyfetch.py     # 추적 불가(봇차단) 출처의 프록시 2차 관측 — soft 신호 전용(옵트인)
 │       ├── tracker.py        # 출처/수집글 삭제 추적 + 적응형 재검사 스케줄(compute_next_check)
@@ -92,12 +88,9 @@ Docker
 
 ## 3. 핵심 기능 흐름 (Key Workflows)
 
-### 1) 스토리 생성
-- 사용자가 `/api/story`를 직접 호출하거나 백그라운드의 `hunter.py`가 돌면서 스토리를 탐색합니다.
-- LLM 엔진(`services/llm.py`)이 뉴스 및 커뮤니티 글을 모니터링하여 미담 혹은 비위 사건을 수집하고 한국어로 스토리를 생성 및 Supabase DB(`stories`)에 기록합니다.
-- **적합성 게이트(no_fit)**: 검색 결과에 진짜 해당 카테고리 글이 없으면 모델이 `NO_FIT`을 내고, 서로 다른 쿼리로 제한 재시도(`RELEVANCE_MAX_ATTEMPTS`)합니다. 모든 시도가 실패하면 빈 본문을 박제하지 않고 `503`으로 알려 재시도를 유도합니다.
-  - **휘발성(삭제확률) 점수는 `critique`에서만 채택 게이트로 씁니다.** `critique`는 '자본 압박으로 곧 삭제될 폭로'가 핵심이라 저휘발 글을 거르지만, `kindness`(미담)는 삭제 위험과 무관하므로 저휘발이라고 버리지 않습니다(휘발성은 표시·랭킹 전용이라는 원칙과 일관). → 미담 생성이 저휘발 글을 과도하게 거부해 `no_fit → 503`이 잦던 문제를 해소.
-- **공급자 폴백(Groq → Gemini)**: 기본 `groq`(Tavily 검색 grounding)가 한도(분당 `TPM`·일일 `TPD`) 소진이나 일시 오류로 실패하면 `gemini`(Google Search grounding)로 자동 폴백합니다. Gemini 호출은 일시적 5xx(고수요·`UNAVAILABLE`)·429·네트워크 오류에 지수 백오프로 재시도(`GEMINI_MAX_ATTEMPTS`)하여, 한 번의 일시 장애가 사용자 `503`으로 번지지 않게 합니다. Gemini 응답의 `NO_FIT`도 동일하게 감지해 본문 누수를 막습니다.
+### 1) 이야기 열람
+- `GET /api/stories`에서 목록을 검색하고 `GET /api/stories/{id}`에서 본문과 출처 상태를 확인합니다.
+- `POST /api/recheck/{id}`로 기존 공개 글의 출처를 다시 살펴볼 수 있습니다.
 
 ### 2) 투표 & 동적 임계값 (Threshold)
 - 사용자가 구글 소셜 로그인 후 찬성(Approve) 투표를 누릅니다.
@@ -113,8 +106,8 @@ Docker
 - Node.js 기반의 `uploader` 컨테이너가 Irys SDK를 사용해 데이터를 Arweave에 업로드하고 트랜잭션 ID(Tx ID)를 받아 Supabase에 반영합니다.
 
 ### 4) 선제 수집 & 삭제 감시 (Collector + Tracker) — "사라지기 전에 잡는다"
-- **왜 필요한가**: 검색(Tavily/구글)은 *이미 삭제된 글*을 구조적으로 가져올 수 없습니다 — 삭제되면 인덱스에서 사라지고, 검색은 살아남은 인기글(개념글/베스트)만 돌려주기 때문입니다. 따라서 `hunter`의 검색 경로만으로는 사실상 **'삭제되지 않을 글'만** 박제하게 됩니다. 진짜로 사라지는 글을 잡으려면 *살아있을 때 미리 잡아두고, 죽는 것을 감시*해야 합니다.
-- **Collector** (`COLLECTOR_ENABLED=true`)는 RSS·공개 목록에서 찾은 원글을 사이트별로 검토합니다. Docker 기본 저장소는 비공개 Google Drive입니다. 직접 경험·창작·비교가 담긴 글을 선별해 HTML과 본문 이미지를 보존합니다. Drive 누적 상한은 1TB이고 전송 중 원문 파일은 메모리에서 처리합니다. 기존 로컬 보존본은 원격 복원과 해시 검증 후 정리합니다. [Drive 연결과 기존 자료 이관](docs/COMMUNITY_ARCHIVING_OPERATIONS.md)
+- `COLLECTOR_ENABLED=true`이면 RSS와 공개 목록에서 발견한 URL을 영속 대기열에 넣고 원문을 확인합니다.
+- `COLLECTOR_ORIGINALS_ONLY=true`이면 직접 경험·창작·비교가 담긴 글을 선별합니다. 본문은 비공개 DB에, HTML·지원 이미지와 해시 기록은 `data/captures`에 저장합니다. 파일 저장 상한은 기본 10GiB입니다.
 - **Tracker** (`compute_next_check` 적응형 주기): 캡처/출처 URL을 재방문해 삭제를 감지합니다. **HTTP 404/410(hard 삭제)**가 확인되면 `hard_deleted_at`을 기록합니다 — 이것이 '확정 삭제' 신호입니다. 본문 패턴·메인 리다이렉트 같은 *soft 신호*는 오탐(살아있는 글의 정상 UI에 매치) 가능성이 있어 자동 박제 트리거로 쓰지 않습니다.
 
 **수집 사이트 확인:** 화면 상단의 **수집 사이트**에서 사이트명·게시판·도메인을 검색하고,
@@ -130,44 +123,12 @@ Docker
 보존물 검증과 Wayback/Common Crawl 과거 사본 복구 명령은
 [커뮤니티 아카이빙 운영 안내](docs/COMMUNITY_ARCHIVING_OPERATIONS.md)에 있습니다.
 
-### 5) ★ 삭제 확정 글의 공개 박제 (Promoter) — 이 프로젝트의 핵심 가치
-
-`captured_posts`는 그동안 '죽어도 아무도 못 보는' 비공개 보관함이었습니다. **Promoter**(`PROMOTER_ENABLED=true`)가 마지막 고리를 이어, *실제로 사라진 글*을 공개 박제 파이프라인에 올립니다.
-
-```text
-[검색의 한계]  Tavily/구글은 이미 삭제된 글을 못 준다 (인덱스에 없음, 살아남은 글만 줌)
-       │  그래서 ↓ 살아있을 때 미리 잡는다
-[Collector]   RSS/공개 목록 폴링 → 화제글 본문+해시+삭제확률(volatility)을 captured_posts(비공개)에 보관
-       │
-[Tracker]     적응형 주기로 재방문 → HTTP 404/410 확인 시 hard_deleted_at 기록 (= 확정 삭제)
-       │
-[Promoter]    hard 삭제된 캡처글을 골라:
-       │        1. PII 게이트(services/pii.py): 주민번호·전화·이메일·카드·계좌 검출 시 차단
-       │        2. 익명 재작성(llm.generate_from_text): 검색 없이 보관 본문만 → '한 누리꾼' 전언체·헤지·면책문
-       │        3. 삭제확률 필터(PROMOTER_MIN_VOLATILITY): 저가치 잡담 제외
-       │        4. stories에 from_capture=true INSERT + 죽은 원본 URL을 citation 등록
-       ▼
-[공개·투표]   이제 사람이 볼 수 있고 투표 가능. 죽은 원본 citation 은 '사라진 출처'
-             배지로 표시된다(임계값 인하는 tracker 가 살아있는 걸 직접 목격한 뒤
-             삭제된 hard 신호만 반영 — 이미 죽은 채 등록된 링크는 표시 전용).
-```
-
-**안전 원칙 (Arweave 박제는 되돌릴 수 없으므로):**
-- **자동 승격은 hard 삭제(404/410)만.** soft 삭제(본문 패턴/리다이렉트/본문 급감)는 오탐 자가정정 가능성이 있어 자동 박제하지 않습니다(`tracker`/`threshold`의 hard-only 원칙과 일관).
-- **PII 게이트 2중**(원본 본문 + LLM 출력) — 구조적 식별자 검출 시 차단(`blocked_pii`)하고 수동 검토 큐로 보냅니다. **비공개 원본 본문은 절대 그대로 공개하지 않으며**, 환각방지·헤지·면책 가드레일을 통과한 LLM **익명 재작성문만** 공개합니다.
-- **`critique`(기업 비위)**: 명예훼손 노출이 커 기본은 **수동 검토**(`pending_review`). `PROMOTER_AUTO_CRITIQUE=true`로 자동 승격을 켤 수 있습니다.
-- **삭제확률 점수(`volatility.py`)**는 캡처 우선순위·승격 필터·UI 배지 **랭킹 전용**입니다 — 스토리 생성 게이트나 박제 임계값에는 절대 주입하지 않습니다(임계값 인하는 오직 hard 삭제 신호로만).
-- **멱등**: `stories.origin_captured_url` UNIQUE로 같은 원본의 중복 승격을 차단합니다.
-- **수동 승격(어드민)**: `ADMIN_TOKEN` 설정 시 `POST /api/admin/promote?url=...`(`X-Admin-Token` 헤더)로 검토 후 직접 공개할 수 있습니다.
-
-> **한 줄 요약**: 검색은 살아남은 글만 준다 → **Collector**가 살아있을 때 잡고 → **Tracker**가 죽는 걸 감시하고 → **Promoter**가 *확정 삭제된* 글을 PII·익명화 게이트를 거쳐 공개 박제한다. 이 경로만이 '정말 사라지는 글'을 박제한다.
-
-### 6) Wayback Machine 위임 박제 (Wayback)
+### 5) Wayback Machine 위임 박제 (Wayback)
 - `WAYBACK_ENABLED=true` 설정 시 작동합니다.
 - 수집된 출처 URL을 Internet Archive(IA)의 Save Page Now API에 대기열(Queue) 형태로 위임 요청합니다.
 - 이를 통해 크롤링 차단 우회 및 공인된 외부 스냅샷 링크(`archive_url`)를 확보하고, 스토리 조회 시 제공합니다.
 
-### 7) 글 공유 & 영수증 내보내기 (Frontend Share / Export)
+### 6) 글 공유 & 영수증 내보내기 (Frontend Share / Export)
 
 별도 백엔드 없이 **클라이언트 사이드(`static/index.html`)에서만** 동작하는 두 가지 내보내기 기능입니다.
 
@@ -179,41 +140,40 @@ Docker
   - **저장 방식**: 데스크톱은 `<a download>`로 바로 다운로드, 터치 기기(특히 iOS)는 파일 공유 시트(`navigator.share({files})`)로 사진·파일에 저장합니다.
   - **안전장치**: 동시 호출 차단, 본문 줄 수 클램프(브라우저 캔버스 32767px 한계 회피), QR 입력 길이 가드, `toBlob→toDataURL` 폴백.
 
-### 8) 이야기 검색 (Search)
+### 7) 이야기 검색 (Search)
 - 목록 헤더의 🔍 검색창에 키워드를 입력하면 (로드된 목록이 아니라) **전체 아카이브를 서버에서 검색**합니다(`GET /api/stories?q=`). 본문(`body`)과 시적 사유(`poetic_reason`)를 대소문자 무시 **부분일치**로 매칭합니다.
 - 입력 문자열은 PostgREST 필터 구조 문자(`* % _ , ( ) \ "`)를 제거(`_sanitize_search`)해 **필터 인젝션·와일드카드 누수를 차단**한 뒤 `or_(body.ilike.*kw*,poetic_reason.ilike.*kw*)`로 질의합니다.
 - 프론트엔드는 300ms 디바운스(+Enter 즉시 실행)로 호출하며, 결과 수·빈 결과 안내·지우기(✕)를 표시합니다. 기존 카테고리 필터 칩은 검색 결과 위에 그대로 적용됩니다.
 
-### 9) 아카이브 가치 선별 (Archival Value Scoring)
+### 8) 아카이브 가치 선별 (Archival Value Scoring)
 - `services/value.py`가 **"사라지면 아까운 정도"를 0~10 결정적 점수**로 평가합니다(기준 연구: `docs/ARCHIVAL_CRITERIA.md` — 셸렌버그 증거/정보가치, 유일성, DocNow 윤리 하한). 1인칭 직접 경험·물증(녹취/영수증/CCTV)·공익 제보(실명+고발)·내부고발·소비자 안전·목격 미담은 가산, 질문글·기사 펌글·한 줄 글은 감산됩니다.
-- collector의 캡처 우선순위가 기존 삭제확률(volatility) 단독에서 **삭제위험+가치 결합 점수**로 바뀌고, 광고·거래 글(hard negative)은 본문 GET 예산 자체에서 제외됩니다(단 "허위 광고에 당했다" 류 피해 고발은 보호). promoter의 승격 순서는 가치 우선으로 정렬됩니다(`migrations/011_value_score.sql` 적용 시 — 미적용이어도 자동 폴백).
+- 수집기는 광고·거래 글을 제외합니다. 원글 선별 모드에서는 원글 점수와 대기 시간을 함께 고려하고, 일반 모드에서는 삭제 위험과 가치 점수를 더해 정렬합니다.
 - 원칙: volatility와 동일하게 점수는 **우선순위·표시 전용** — 박제 결정·투표 임계값에는 절대 주입하지 않습니다. 가중치는 `VALUE_W_*`로 튜닝하며 현재 적용값은 `GET /api/transparency`로 공개됩니다.
 
-### 10) 프록시 관측 (추적 불가 사이트 2차 채널, 옵트인)
+### 9) 프록시 관측 (추적 불가 사이트 2차 채널, 옵트인)
 - fmkorea 등 봇차단으로 "🚫 삭제 추적 불가"였던 출처를 `services/proxyfetch.py`가 렌더링 프록시(기본 Jina Reader)로 2차 관측합니다. 직접 관측이 봇차단으로 실패했을 때만 발동합니다.
-- **soft 신호 전용 설계**: 절대 hard(404/410)를 만들지 않아 임계값 인하·자동 승격에 영향이 없고, 배지·표시만 정확해집니다. 프록시 관측에 성공하면 추적 불가 라벨이 해제됩니다.
+- **soft 신호 전용 설계**: 절대 hard(404/410)를 만들지 않아 임계값 인하에 영향이 없고, 배지·표시만 정확해집니다. 프록시 관측에 성공하면 추적 불가 라벨이 해제됩니다.
 - 기본 꺼짐(`PROXY_FETCH_ENABLED=false`) — 출처 URL이 프록시 사업자에 전달되는 트레이드오프가 있어 옵트인이며, 이 한계는 `docs/TRANSPARENCY.md`에 공개되어 있습니다.
 
-### 11) 투명성·검증 — "우릴 믿지 말고 검증하라"
-- `GET /api/transparency`: 서버가 **지금 실제로 적용 중인** 정책·가중치·게이트·활성 모듈·에이전트 공개키의 실시간 스냅샷. 문서(`docs/TRANSPARENCY.md`)의 '약속'과 대조하면 약속 위반이 드러나는 구조입니다.
+### 10) 투명성·검증 — "우릴 믿지 말고 검증하라"
+- `GET /api/transparency`: 서버가 **지금 실제로 적용 중인** 정책·가중치·활성 모듈·에이전트 공개키의 실시간 스냅샷. 문서(`docs/TRANSPARENCY.md`)의 '약속'과 대조하면 약속 위반이 드러나는 구조입니다.
 - `GET /api/verify/{story_id}`: 박제된 글의 Arweave 번들을 허용 게이트웨이에서 직접 받아 ECDSA(secp256k1-SHA256) 서명을 검증하고, **박제 이후 DB 본문이 몰래 바뀌지 않았는지**까지 대조합니다(`body_matches_db`). 서버 없이 재현하는 절차는 `docs/TRANSPARENCY.md` 참고.
 - 출처 citation에 `content_fingerprint`(첫 생존 확인 시점 본문의 sha256)가 노출되어, 원문 재공개 없이 "그 시각에 그 내용이 존재했음"을 제3자가 대조할 수 있습니다.
-- 프론트 하단의 접이식 **투명성 패널**이 같은 스냅샷을 사람이 읽는 9섹션 형태로 렌더하고, 박제된 글 상세의 "🔐 박제 무결성 검증" 카드는 브라우저에서 서명 검증 + 박제본↔화면 본문 대조를 독립 수행합니다.
-- **'목격한 삭제'만 임계값 인하**: 살아있는 원본을 직접 확인(기준선 캡처)한 뒤의 hard 404/410/403 만 박제 임계값을 낮춥니다 — 첫 접촉부터 죽어 있던 링크(오탐 구분 불가)는 배지 전용. 승격 글의 죽은 원본은 collector 의 생전 목격 기록을 기준선으로 승계합니다.
+- 프론트 하단의 접이식 **투명성 패널**이 같은 스냅샷을 사람이 읽는 여러 섹션으로 렌더하고, 박제된 글 상세의 "🔐 박제 무결성 검증" 카드는 브라우저에서 서명 검증 + 박제본↔화면 본문 대조를 독립 수행합니다.
+- **'목격한 삭제'만 임계값 인하**: 살아있는 원본을 직접 확인(기준선 캡처)한 뒤의 hard 404/410/403 만 박제 임계값을 낮춥니다 — 첫 접촉부터 죽어 있던 링크(오탐 구분 불가)는 배지 전용. 기존 복원 글의 죽은 원본은 collector 의 생전 목격 기록을 기준선으로 승계합니다.
 
-### 12) Supabase 없이 동작 (로컬 모드: Rust DB 엔진 + 게스트 인증)
+### 11) Supabase 없이 동작 (로컬 모드: Rust DB 엔진 + 게스트 인증)
 - `SUPABASE_*` 미설정(또는 `DB_BACKEND=local`) 시 `services/db.get_db()`가 `services/localdb.py`로 자동 폴백합니다. supabase-py 쿼리 인터페이스의 사용 서브셋(에러코드 `23505`/`23503`, `or_` 중첩 필터, PostgreSQL식 NULLS 정렬, `count=exact`, RPC 등)을 그대로 재현해 **라우터·tracker·cleanup 코드 무수정**으로 동작하며, 전체 마이그레이션이 적용된 스키마를 자동 생성합니다.
 - 저장 엔진은 기본이 **pyturso**(Turso Database — SQLite 를 Rust 로 재작성한 인프로세스 DB, SQLite 파일 포맷·핫 WAL 양방향 호환)이고, 미설치 환경은 stdlib `sqlite3`(C)로 자동 폴백합니다(`LOCAL_DB_ENGINE`으로 강제 가능). 같은 DB 파일을 두 엔진이 그대로 공유하므로 엔진 전환에 변환이 필요 없습니다.
 - 인증은 게스트 토큰(`services/localauth.py`)으로 대체되고, `/api/config`의 `auth_mode: "guest"`를 보고 프론트가 자동 전환합니다. 기존 Supabase 배포는 무변경(env 있으면 기존 경로). 계약은 `tests/test_localdb.py`가 **두 엔진 파라미터라이즈**로 고정합니다. 실행법은 [5-1b](#1-b-supabase-없이-실행-로컬-모드--rust-db-엔진) 참고.
 - 기존 Supabase 데이터 이전: `docker compose build app && docker compose run --rm --no-deps app python scripts/migrate_supabase_to_local.py` (읽기 전용 export → 자연키 upsert, 재실행 안전, 행 수 대조 리포트).
 
-### 13) 성능 — tracker 텍스트 파이프라인 Rust 가속 (`native/`)
+### 12) 성능 — tracker 텍스트 파이프라인 Rust 가속 (`native/`)
 - 출처 삭제 감시의 CPU 핫패스(가시텍스트 추출 + 삭제/차단/봇 패턴 매칭)를 Rust(`hc_native`, PyO3 + regex crate)로 가속: 실측 **8배**(80KB 페이지 14.8ms→1.9ms), GIL 해제 실행으로 async 이벤트 루프 스톨 제거.
 - 탐지 패턴의 단일 출처는 여전히 `tracker.py`의 `re.compile` — `.pattern` 문자열을 그대로 전달하므로 패턴 수정이 자동 반영됩니다. `hc_native` 미설치·패턴 비호환·`NATIVE_TEXT_ENABLED=false`면 **동작 동일한 파이썬 폴백**으로 조용히 전환됩니다(패리티는 `tests/test_nativetext.py`의 픽스처+퍼즈 200케이스가 고정).
 
-### 14) 개인 아카이브 & 생성 중복 방지
+### 13) 개인 아카이브
 - **🗳 내 투표(`GET /api/my/votes`)**: 로그인 계정으로 투표한 글만 모아 보는 개인 아카이브 필터 — 내 결단이 박제로 남는 과정을 추적할 수 있습니다.
-- **중복 스토리 방지(`services/dedup.py`)**: 이미 스토리로 만든 출처 URL 을 검색 후보에서 선제 제외해 같은 글의 근사 중복(투표 분산·이중 박제)을 막습니다(`STORY_DEDUP_ENABLED`, 기본 켜짐). 적용 상태는 `/api/transparency` 의 `generation_gates` 로 공개됩니다.
 
 ---
 
@@ -232,29 +192,22 @@ Docker
 | `GUEST_TOKEN_SECRET` | 선택 | 자동 생성 | 게스트 토큰 HMAC 비밀키. 미설정 시 데이터 디렉터리 `guest_secret` 파일에 자동 생성·영속 |
 | `GUEST_RATELIMIT_PER_IP` | 선택 | `10` | 게스트 신원 발급(로컬 모드) IP당 윈도우 내 상한 |
 | `AGENT_PRIVATE_KEY` | **필수** | - | 에이전트 Ethereum 개인키 (서명 및 Irys 가스비 대납용) |
-| `LLM_PROVIDER` | 선택 | `groq` | LLM API 제공자 (`groq` 또는 `gemini`) |
-| `GROQ_API_KEY` | Groq 사용 시 | - | Groq Cloud API Key |
-| `TAVILY_API_KEY` | Groq 사용 시 | - | Tavily Search API Key |
-| `GEMINI_API_KEY` | Gemini 사용 시 | - | Google Gemini API Key (Search Grounding 적용). 설정 시 Groq 실패의 폴백 경로로도 쓰임 |
-| `GEMINI_MAX_ATTEMPTS` | 선택 | `5` | Gemini 호출의 일시 오류(5xx·429·네트워크) 재시도 횟수(지수 백오프). Groq 한도 소진 시 Gemini가 단독 경로가 되므로 고수요 스파이크를 견디게 함 |
-| `GEMINI_RETRY_BASE` | 선택 | `1.5` | Gemini 재시도 백오프 기준 초 (1.5→3→6→12… ≈ 최대 ~22초) |
-| `RELEVANCE_MAX_ATTEMPTS` | 선택 | `2` | 적합성 게이트가 `NO_FIT`일 때 다른 쿼리로 재시도하는 최대 횟수 (Groq TPM 안전을 위해 기본 2) |
 | `IRYS_NETWORK` | 선택 | `devnet` | `devnet`(약 60일 임시 저장) 또는 `mainnet`(영구 저장, 가스비 소모). `devnet` 모드 시 UI에 임시 배지가 표시됩니다. |
 | `VOTE_THRESHOLD` | 선택 | `3` | 박제 트리거에 필요한 기본 투표수 |
 | `DYNAMIC_THRESHOLD` | 선택 | `true` | 활성 투표자 수 및 검열 신호에 따라 임계값 동적 변동 여부 |
 | `COLLECTOR_ENABLED` | 선택 | `false` | RSS·공개 목록 선제 수집기 활성화 여부 (`migrations/006` 및 `013` 필요) |
-| `PROMOTER_ENABLED` | 선택 | `false` | ★ 캡처→공개 승격기 활성화. hard 삭제된 캡처글을 익명 재작성·PII 게이트 후 공개 (`migrations/009` + `COLLECTOR_ENABLED=true` 필요) |
-| `PROMOTER_AUTO_CRITIQUE` | 선택 | `false` | `critique`(기업 비위) 캡처도 자동 승격할지. 기본은 수동 검토(`pending_review`, 명예훼손 노출 최소화) |
-| `PROMOTER_MIN_VOLATILITY` | 선택 | `0` | 승격 최소 삭제확률(0~10). 높일수록 저가치 잡담을 걸러내고 고위험 글만 공개 (hard 삭제가 이미 강한 게이트) |
-| `ADMIN_TOKEN` | 선택 | - | 설정 시 `POST /api/admin/promote`(수동 승격) 활성화. `X-Admin-Token` 헤더로 인증. 미설정이면 엔드포인트 비활성(404) |
-| `STORY_DEDUP_ENABLED` | 선택 | `true` | 이미 스토리로 만든 출처 URL 을 검색 후보에서 제외(중복 스토리 방지). DB 조회 실패 시 필터 없이 통과 |
-| `STORY_CLEANUP_MAX_VOTES` | 선택 | 임계값-1 | 이 표 수 이하의 오래된 미박제 글만 정리. 캡처 승격글(`from_capture`)은 항상 보존 (`migrations/010` 권장) |
+| `COLLECTOR_ORIGINALS_ONLY` | 선택 | 코드 `false`, 예시 설정 `true` | 직접 경험이나 창작이 담긴 원문 선별. Supabase에서는 `014_capture_selection.sql` 적용 |
+| `CAPTURE_ROOT` | 선택 | `data/captures` | 비공개 파일 보존 경로 |
+| `CAPTURE_MAX_STORE_BYTES` | 선택 | `10737418240` | 캡처 파일 용량 상한 |
+| `CAPTURE_MIN_FREE_BYTES` | 선택 | `536870912` | 최소 여유 공간 |
+| `RATELIMIT_ENABLED` / `RATELIMIT_WINDOW_SEC` | 선택 | `true` / `600` | 게스트 신원 발급과 재검사·검증 요청의 IP별 제한 및 적용 시간(초) |
+| `STORY_CLEANUP_MAX_VOTES` | 선택 | 임계값-1 | 이 표 수 이하의 오래된 미박제 글만 정리. 기존 복원글(`from_capture`)은 항상 보존 (`migrations/010` 권장) |
 | `WAYBACK_ENABLED` | 선택 | `false` | Internet Archive Wayback Machine 백업 위임 활성화 여부 (`migrations/007` 필요) |
 | `IA_ACCESS_KEY` | Wayback 사용 시 | - | Internet Archive S3 Access Key |
 | `IA_SECRET_KEY` | Wayback 사용 시 | - | Internet Archive S3 Secret Key |
-| `PROXY_FETCH_ENABLED` | 선택 | `false` | 봇차단 출처의 프록시 2차 관측. soft 신호 전용 — 임계값·자동 승격 영향 없음. 출처 URL이 프록시 사업자에 전달됨(옵트인) |
+| `PROXY_FETCH_ENABLED` | 선택 | `false` | 봇차단 출처의 프록시 2차 관측. soft 신호 전용 — 임계값 영향 없음. 출처 URL이 프록시 사업자에 전달됨(옵트인) |
 | `PROXY_FETCH_BASE` / `PROXY_FETCH_API_KEY` | 선택 | Jina Reader / - | 렌더링 프록시 교체·인증(키 없이도 동작, 낮은 레이트리밋) |
-| `VALUE_W_*` | 선택 | `value.py` 참고 | 가치 스코어러 가중치(캡처/승격 우선순위 전용, 박제 결정 미주입). 적용값은 `/api/transparency`로 공개 |
+| `VALUE_W_*` | 선택 | `value.py` 참고 | 가치 스코어러 가중치(캡처 우선순위 전용, 박제 결정 미주입). 적용값은 `/api/transparency`로 공개 |
 | `VERIFY_CACHE_TTL` | 선택 | `600` | `/api/verify` 결과 캐시(초) — 게이트웨이 GET 남용 방지 |
 | `NATIVE_TEXT_ENABLED` | 선택 | `true` | tracker 텍스트 파이프라인 Rust 가속(`native/`의 `hc_native`, Docker 빌드 포함). 실측 8배 + GIL 해제. 미설치·비호환 시 동작 동일한 파이썬 자동 폴백 |
 
@@ -276,11 +229,12 @@ cp .env.example .env
 # - migrations/006_captured_posts_and_adaptive.sql  (선제 수집/적응형 추적)
 # - migrations/007_wayback_snapshots.sql            (선택: Wayback 위임)
 # - migrations/008_poetic_reason_and_volatility.sql (박제 사유/휘발성 점수)
-# - migrations/009_capture_promotion_bridge.sql     (★ 캡처→공개 승격: Promoter)
-# - migrations/010_cleanup_preserve_captures.sql     (미박제 글 정리 시 캡처 승격글 보존)
-# - migrations/011_value_score.sql                   (아카이브 가치 점수 저장 — 승격 우선순위)
-# - migrations/012_story_value_score.sql             (선택: 승격 글에 아카이브 가치 점수 승계·표시)
+# - migrations/009_capture_promotion_bridge.sql     (삭제 확인 시각 및 과거 기록 호환)
+# - migrations/010_cleanup_preserve_captures.sql     (기존 복원 기록 보호)
+# - migrations/011_value_score.sql                   (원문 가치 점수)
+# - migrations/012_story_value_score.sql             (기존 공개 글 가치 점수)
 # - migrations/013_discovery_queue.sql               (영속 발견 큐·원문 보존물 참조)
+# - migrations/014_capture_selection.sql             (원글 선별 및 기존 참조 보호)
 
 # 3. Docker 컨테이너 빌드 및 실행
 docker compose up -d
@@ -304,10 +258,10 @@ Supabase 프로젝트가 없어도 전체 기능이 동작합니다. `.env` 에�
 - **인증**: Google OAuth 대신 **게스트 인증**이 켜집니다. 브라우저가 `POST /api/auth/guest` 로
   HMAC 서명 토큰을 받아 투표합니다(UI 우측 상단에 '게스트' 배지 표시).
   게스트 신원은 브라우저 단위라 OAuth 만큼 중복투표에 강하지 않습니다.
-- **백그라운드 루프**(tracker/hunter/cleanup 등)와 박제(Irys)·검증(/api/verify)은 그대로 동작합니다.
+- **백그라운드 루프**(tracker/collector/cleanup)와 박제(Irys)·검증(/api/verify)은 그대로 동작합니다.
 
 ```bash
-cp .env.example .env      # SUPABASE_* 는 비워둔 채 LLM 키 등만 채우기
+cp .env.example .env      # SUPABASE_* 는 비워두고 서명·보존 설정 확인
 docker compose up -d      # ./data 볼륨에 DB 파일 영속
 ```
 
@@ -350,9 +304,9 @@ node index.js
 
 ## 6. 운영 및 모니터링 (Operations)
 
-- **단일 프로세스 실행 권장**: 백그라운드 스케줄러(Hunter, Tracker, Archive Sweeper) 및 인메모리 캐시/레이트리밋 구조로 인해 `--workers 1`로 실행되어야 합니다. 수평 확장이 필요할 경우 백그라운드 루프를 독립된 컨테이너로 분리하십시오.
+- **단일 프로세스 실행 권장**: 백그라운드 스케줄러(Collector, Tracker, Cleanup) 및 인메모리 캐시/레이트리밋 구조로 인해 `--workers 1`로 실행되어야 합니다. 수평 확장이 필요할 경우 백그라운드 루프를 독립된 컨테이너로 분리하십시오.
 - **디재스터 복구 및 DB 초기화**: `supabase_schema.sql`은 멱등하게 설계되어 재실행해도 기존 데이터를 덮어쓰지 않습니다. DB를 완전히 초기화하려면 [supabase_reset.sql](file:///home/tomeido/HeartCritiqueEAS/supabase_reset.sql)을 실행하십시오. (🚨 주의: 데이터 영구 삭제) **로컬(SQLite) 모드**의 초기화는 컨테이너 중지 후 `./data/heartcritique.db`(및 WAL 파일)를 삭제하면 됩니다 — `data/guest_secret`까지 지우면 기존 게스트 토큰도 무효화됩니다.
-- **API 레이트리밋**: 무인증 API 호출로 인한 LLM 비용 폭탄을 방지하기 위해 `/api/story` 및 A2A `/message/send` 엔드포인트에는 IP당/전역 레이트리밋(`STORY_RATELIMIT_*`)이 적용되어 있습니다.
+- 게스트 신원 발급과 출처 재검사·보존 기록 검증에는 IP별 요청 한도가 적용됩니다. 설정은 `.env.example`을 참고하세요.
 
 ---
 
@@ -393,7 +347,7 @@ TCP/UDP 소켓 생성과 `getaddrinfo`·`gethostbyname` 조회를 차단합니�
 
 [기본 CI](.github/workflows/unit.yml)는 push·pull request마다 Python 3.12에서
 네이티브 wheel을 빌드·설치하고 전체 단위 테스트를 실행합니다. 별도 Node 22 작업은
-업로더의 문법만 검사합니다. 실제 Supabase·LLM·업로드나 저장소 secrets는 필요하지
+업로더의 문법만 검사합니다. 실제 Supabase·업로드나 저장소 secrets는 필요하지
 않으며, DB·HTTP는 메모리/임시 fixture와 mock으로 검증합니다.
 
 Python 3.12, Rust 1.96.1(`rustup`), Node 22가 준비된 환경에서:
@@ -425,10 +379,6 @@ Node 문법 검사는 npm 설치나 업로더 실행이 필요하지 않으며, 
 
 ## 8. 주요 API 엔드포인트 (API Reference)
 
-- **스토리 생성 (레이트리밋 적용)**
-  ```bash
-  curl -X POST http://localhost:8000/api/story
-  ```
 - **스토리 목록 조회** (`q`로 본문·시적 사유 부분일치 검색, `limit`으로 개수 조절)
   ```bash
   curl http://localhost:8000/api/stories
@@ -445,21 +395,11 @@ Node 문법 검사는 npm 설치나 업로더 실행이 필요하지 않으며, 
   ```
 - **투명성 스냅샷 / 박제 검증 / 글 공유 링크**
   ```bash
-  curl http://localhost:8000/api/transparency          # 지금 적용 중인 정책·가중치·게이트
+  curl http://localhost:8000/api/transparency          # 지금 적용 중인 정책·가중치
   curl http://localhost:8000/api/verify/<story_id>     # 서명 검증 + DB 본문 대조 (/api/recheck 와 per-IP 레이트리밋 공유)
   curl -i http://localhost:8000/s/<story_id>           # OG 미리보기 + SPA 리다이렉트 (5분 공용 캐시)
   ```
-- **수동 승격 (어드민, `ADMIN_TOKEN` 설정 시)** — 캡처글을 검토 후 직접 공개 박제
-  ```bash
-  curl -X POST "http://localhost:8000/api/admin/promote?url=<captured_url>" \
-    -H "X-Admin-Token: $ADMIN_TOKEN"
-  ```
-- **A2A JSON-RPC 2.0 (하위 호환)**
-  ```bash
-  curl -X POST http://localhost:8000 \
-    -H "Content-Type: application/json" \
-    -d '{"jsonrpc":"2.0","method":"message/send","id":1,"params":{"message":{"parts":[{"text":"이야기 하나 들려줘"}]}}}'
-  ```
+- 수집 사이트와 최근 보존 결과는 `GET /api/sources`에서 확인합니다. 별도의 TheWitness 메시지 API는 [TheWitness 안내](docs/THEWITNESS.md)를 참고하세요.
 
 ---
 

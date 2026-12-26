@@ -152,6 +152,7 @@ async def check_startup_and_cache(browser, html, expect):
         "invalid_json": "'{broken'",
         "invalid_entry": "JSON.stringify({savedAt: Date.now(), stories: [null]})",
         "blocked": None,
+        "blocked_local": None,
     }
     for name, snapshot in snapshots.items():
         setup = (
@@ -160,6 +161,8 @@ async def check_startup_and_cache(browser, html, expect):
             if snapshot is None else
             f"sessionStorage.setItem('hc_story_list_v1', {snapshot});"
         )
+        if name == "blocked_local":
+            setup = setup.replace("sessionStorage", "localStorage")
         page, state, pending = await open_page(setup)
         try:
             listing = page.locator("#story-list")
@@ -226,7 +229,8 @@ async def main():
             await page.evaluate("""() => {
                 cfg = { vote_threshold: 3 };
                 window.pendingRequests = [];
-                window.fetch = (url) => new Promise(resolve => pendingRequests.push({url, resolve}));
+                window.fetch = (url, {signal} = {}) => new Promise(resolve =>
+                    pendingRequests.push({url, signal, resolve}));
             }""")
 
             async def submit(value, count):
@@ -242,6 +246,9 @@ async def main():
 
             await submit("first", 1)
             await submit("second", 2)
+            assert await page.evaluate("pendingRequests[0].signal.aborted")
+            await page.evaluate("loadStoryList({background: true})")
+            assert await page.evaluate("pendingRequests.length") == 2
             await respond(0, [story("stale-first")])
             await expect(icon).to_have_class("list-search-icon spin")
             await respond(1, [story("current-second")])
@@ -273,6 +280,80 @@ async def main():
             await expect(icon).to_have_class("list-search-icon")
             await expect(page.locator("#story-list")).to_contain_text("목록을 불러오지 못했습니다")
             print("PASS: failed search restores the icon and shows the error")
+
+            # A failed search can be retried without retyping. A different failed
+            # query must not label the old rows as new search results.
+            await search.press("Enter")
+            await page.wait_for_function("pendingRequests.length === 7")
+            await respond(6, [story("retry-result")])
+            await expect(page.locator("#story-list")).to_contain_text("retry-result")
+            await submit("different", 8)
+            await respond(7, {}, False)
+            await expect(page.locator("#story-list")).not_to_contain_text("retry-result")
+            await expect(page.locator("#story-list button")).to_be_visible()
+            print("PASS: pending searches yield to newer input, never to polling; retries recover")
+
+            await page.evaluate("""async rows => {
+                initNavigation();
+                searchQuery = '';
+                window.realFetch = fetch;
+                window.sampleRows = rows;
+                window.fetch = async () => ({
+                    ok: true, headers: new Headers({ETag: 'W/"first"'}), json: async () => rows,
+                });
+                await loadStoryList();
+            }""", [story(f"row-{n}") for n in range(30)])
+            await page.locator("#load-more-btn").click()
+            rows = page.locator("#story-list .list-item")
+            await expect(rows).to_have_count(25)
+            await rows.nth(14).focus()
+            await page.evaluate("""async () => {
+                window.focusedRow = document.activeElement;
+                await loadStoryList({background: true});
+            }""")
+            assert await page.evaluate("focusedRow === document.activeElement")
+            await page.evaluate("""async () => {
+                window.fetch = async () => ({ok: false, status: 503});
+                await loadStoryList({background: true});
+            }""")
+            await expect(page.locator("#search-status")).to_contain_text("이전 목록")
+            await expect(rows).to_have_count(25)
+            await page.evaluate("""async () => {
+                window.fetch = async () => ({
+                    ok: true, headers: new Headers({ETag: 'W/"changed"'}),
+                    json: async () => [{...sampleRows[0], body: 'updated'}, ...sampleRows.slice(1)],
+                });
+                await loadStoryList({background: true});
+                window.fetch = realFetch;
+            }""")
+            await expect(rows.first).to_contain_text("updated")
+            await expect(rows).to_have_count(25)
+            await expect(rows.nth(14)).to_be_focused()
+            await expect(page.locator("#search-status")).to_be_hidden()
+            print("PASS: unchanged, failed and updated polls preserve expanded rows and focus")
+
+            await page.evaluate("""() => {
+                pendingRequests = [];
+                loadAndShowStory('slow');
+                loadAndShowStory('slow');
+                loadAndShowStory('latest');
+            }""")
+            assert await page.evaluate("pendingRequests.length === 2 && pendingRequests[0].signal.aborted")
+            await respond(1, story("latest"))
+            await respond(0, story("slow"))
+            await expect(page.locator("#story-body")).to_have_text("latest")
+            await page.evaluate("""() => {
+                pendingRequests = [];
+                loadAndShowStory('closed');
+                closeStoryCard();
+            }""")
+            await respond(0, story("closed"))
+            await expect(page.locator("#story-card")).to_be_hidden()
+            print("PASS: duplicate clicks share a request and stale details cannot reopen a card")
+
+            await expect(page.locator(".gen-card, .btn-gen, #story-model")).to_have_count(0)
+            assert not await page.evaluate("typeof generateStory === 'function'")
+            print("PASS: story display has no generation controls")
 
             for body in (
                 "한글 본문입니다.\n마지막 줄까지 한 번에 보여야 합니다.",

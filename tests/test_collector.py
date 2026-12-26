@@ -342,21 +342,21 @@ class _ProbeDB:
         return type("R", (), {"data": []})()
 
 
-def test_promotion_cols_transient_error_not_cached(monkeypatch):
+def test_tracking_cols_transient_error_not_cached(monkeypatch):
     """일시적 연결오류를 '009 미설치'로 영구 캐시하면 그 동안 hard 삭제가 감지돼도
-    hard_deleted_at 미기록 → 그 행은 큐에서 영구 제외 → 승격 후보 조용한 유실.
+    hard_deleted_at 미기록 → 그 행은 큐에서 영구 제외 → 확정 삭제 시각 조용한 유실.
     일시 오류는 캐시 없이 다음 호출이 재판별해 자가 복구돼야 한다."""
-    monkeypatch.setattr(collector, "_promo_cols_supported", None)
-    assert collector._promotion_cols(_ProbeDB(ConnectionError("reset"))) is False
-    assert collector._promo_cols_supported is None      # 캐시 안 됨
-    assert collector._promotion_cols(_ProbeDB()) is True  # DB 복구 시 즉시 재활성
+    monkeypatch.setattr(collector, "_tracking_cols_supported", None)
+    assert collector._tracking_cols(_ProbeDB(ConnectionError("reset"))) is False
+    assert collector._tracking_cols_supported is None      # 캐시 안 됨
+    assert collector._tracking_cols(_ProbeDB()) is True  # DB 복구 시 즉시 재활성
 
 
-def test_promotion_cols_missing_column_cached(monkeypatch):
-    monkeypatch.setattr(collector, "_promo_cols_supported", None)
-    err = Exception("column captured_posts.promotion_status does not exist (42703)")
-    assert collector._promotion_cols(_ProbeDB(err)) is False
-    assert collector._promo_cols_supported is False     # 컬럼 부재는 영구 캐시(정상)
+def test_tracking_cols_missing_column_cached(monkeypatch):
+    monkeypatch.setattr(collector, "_tracking_cols_supported", None)
+    err = Exception("column captured_posts.hard_deleted_at does not exist (42703)")
+    assert collector._tracking_cols(_ProbeDB(err)) is False
+    assert collector._tracking_cols_supported is False     # 컬럼 부재는 영구 캐시(정상)
 
 
 def test_value_col_transient_error_not_cached(monkeypatch):
@@ -366,18 +366,18 @@ def test_value_col_transient_error_not_cached(monkeypatch):
     assert collector._value_col(_ProbeDB()) is True
 
 
-def test_promotion_cols_state_tri_state(monkeypatch):
+def test_tracking_cols_state_tri_state(monkeypatch):
     """일시 오류는 None(미확정), 컬럼 부재는 False(확정 캐시), 성공은 True."""
-    monkeypatch.setattr(collector, "_promo_cols_supported", None)
-    assert collector._promotion_cols_state(_ProbeDB(ConnectionError("reset"))) is None
-    assert collector._promo_cols_supported is None
-    assert collector._promotion_cols_state(_ProbeDB()) is True
+    monkeypatch.setattr(collector, "_tracking_cols_supported", None)
+    assert collector._tracking_cols_state(_ProbeDB(ConnectionError("reset"))) is None
+    assert collector._tracking_cols_supported is None
+    assert collector._tracking_cols_state(_ProbeDB()) is True
 
 
 def test_recheck_skips_cycle_on_transient_probe_failure(monkeypatch):
     """프로브 일시 불명 상태로 배치를 진행하면 그 배치의 hard 삭제가 hard_deleted_at 없이
-    기록돼 승격 후보가 비가역 유실된다 — 이번 주기를 통째로 건너뛰어야 한다."""
-    monkeypatch.setattr(collector, "_promo_cols_supported", None)
+    기록돼 확정 삭제 시각가 비가역 유실된다 — 이번 주기를 통째로 건너뛰어야 한다."""
+    monkeypatch.setattr(collector, "_tracking_cols_supported", None)
     monkeypatch.setattr(collector, "get_db", lambda: _ProbeDB(ConnectionError("reset")))
     assert asyncio.run(collector.recheck_captured_batch()) == 0
 

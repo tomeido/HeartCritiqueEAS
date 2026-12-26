@@ -231,6 +231,20 @@ def _store_bytes(root: Path) -> int:
     return total
 
 
+class CaptureStorageFull(OSError):
+    """Pause new captures without counting a failed request against the source."""
+
+
+def storage_available() -> bool:
+    """Check once before draining the queue. _commit checks the exact size under lock."""
+    root = CAPTURE_ROOT
+    if root.exists() and _store_bytes(root) >= MAX_STORE_BYTES:
+        return False
+    while not root.exists() and root != root.parent:
+        root = root.parent
+    return MAX_STORE_BYTES > 0 and shutil.disk_usage(root).free > MIN_FREE_BYTES
+
+
 def _commit(root: Path, capture: dict, manifest: dict, objects: dict[str, bytes]) -> dict:
     root.mkdir(parents=True, exist_ok=True, mode=0o700)
     os.chmod(root, 0o700)
@@ -245,9 +259,9 @@ def _commit(root: Path, capture: dict, manifest: dict, objects: dict[str, bytes]
         used = _store_bytes(root)
         required = sum(len(value) for value in objects.values()) + len(offline) + len(encoded)
         if used + required > MAX_STORE_BYTES:
-            raise OSError("capture_store_full")
+            raise CaptureStorageFull("capture_store_full")
         if shutil.disk_usage(root).free - required < MIN_FREE_BYTES:
-            raise OSError("capture_disk_reserve")
+            raise CaptureStorageFull("capture_disk_reserve")
         url_hash = _sha(manifest["source_url"].encode())
         parent = root / "versions" / url_hash
         parent.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -336,17 +350,6 @@ async def preserve_capture(capture: dict, client: httpx.AsyncClient,
             for key, value in capture["provenance"].items()
             if key in {"provider", "snapshot_timestamp", "original_url", "archive_url", "retrieved_at"}
         }
-    from services import drive_store
-    if root is not None and drive_store.configured() and Path(root).resolve().is_relative_to(CAPTURE_ROOT.resolve()):
-        raise ValueError("export_destination_inside_capture_store")
-    if root is None and drive_store.configured():
-        if not body_text and not any(item["state"] == "saved" for item in media):
-            # A transient image failure may be retried. The collector records
-            # the failure; there is no readable article in this observation.
-            return {"manifest_path": None, "manifest_sha256": None, "state": "partial",
-                    "media_saved": 0, "media_failed": len(media), "body_ref": None}
-        from services.capture_bundles import store_snapshot
-        return await asyncio.to_thread(store_snapshot, capture, manifest, objects)
     return await asyncio.to_thread(_commit, Path(root) if root is not None else CAPTURE_ROOT,
                                    capture, manifest, objects)
 
@@ -354,18 +357,6 @@ async def preserve_capture(capture: dict, client: httpx.AsyncClient,
 def verify_capture(manifest_path: str, expected_sha256: str | None = None,
                    root: Path | str | None = None) -> dict:
     """Read-only integrity audit for backup/restore and deployment checks."""
-    from services import drive_store
-    if root is None and drive_store.configured():
-        from services.capture_bundles import ReferenceMissing, remote_report
-        try:
-            return remote_report(manifest_path, expected_sha256)
-        except ReferenceMissing:
-            # A legacy version may still be awaiting migration. The local hash
-            # verifier below constrains all paths to CAPTURE_ROOT.
-            pass
-        except (OSError, ValueError, KeyError, TypeError) as exc:
-            return {"valid": False, "errors": [f"remote_verification_failed:{type(exc).__name__}"],
-                    "objects_verified": 0}
     base = (Path(root) if root is not None else CAPTURE_ROOT).resolve()
     path = (base / manifest_path).resolve()
     errors, verified = [], 0

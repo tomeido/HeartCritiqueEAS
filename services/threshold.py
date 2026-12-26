@@ -42,7 +42,7 @@ ACTIVE_WINDOW_DAYS = int(os.environ.get("ACTIVE_WINDOW_DAYS", "7"))
 # 영구 박제를 더 귀하게(어렵게), 적으면 내려 덜 까다롭게 만든다 → 박제 발행 속도를 자율 조절.
 ISSUANCE_ADJUST_ENABLED = os.environ.get("ISSUANCE_ADJUST_ENABLED", "true").lower() != "false"
 ISSUANCE_WINDOW_DAYS = max(1, int(os.environ.get("ISSUANCE_WINDOW_DAYS", "7")))   # 재조정 주기(창)
-# 목표 발행량: 이 수준이면 보정 0. 기본 28 ≈ hunter 4글/일 × 7일(자연 생성률).
+# 목표 발행량: 이 수준이면 보정 0. 기본 28건/7일.
 ISSUANCE_TARGET = max(1, int(os.environ.get("ISSUANCE_TARGET", "28")))
 # 목표 대비 이 수만큼 초과/미달할 때마다 임계값 ±1.
 ISSUANCE_PER_STEP = max(1, int(os.environ.get("ISSUANCE_PER_STEP", "10")))
@@ -183,7 +183,7 @@ def count_citation_signals(rows: list) -> dict:
       · 이미 죽은 링크는 보존할 원본이 없어 '사라지기 전에 박제'할 가치가 없고,
       · 첫 접촉 404 는 일시 장애·안티봇 404 와 구분 불가인데 hard 404 는 sticky(재검사 영구
         제외)라 한 번 오탐이 영구 박제(1표)를 트리거하는 사고가 된다.
-    승격(promoter) 글의 죽은 원본은 collector 가 살아있을 때 목격한 기록(captured_at·
+    과거 캡처에서 복원된 글의 죽은 원본은 collector 가 살아있을 때 목격한 기록(captured_at·
     content_hash)을 register_citations 가 기준선으로 승계하므로 이 게이트를 정당하게
     통과한다 — '살아있을 때 잡고→죽는 걸 감시→죽은 걸 공개' 철학과 정합."""
     deleted = blocked = hard_deleted = hard_blocked = 0

@@ -5,7 +5,7 @@
 운영자의 선의가 아니라 (a) 공개된 방법론, (b) 재현 가능한 서명 검증에서 나와야 한다.
 
 이 모듈이 제공하는 것:
-  1. build_snapshot(): 지금 이 순간 서버가 실제로 돌리고 있는 정책·가중치·게이트를
+  1. build_snapshot(): 지금 이 순간 서버가 실제로 돌리고 있는 정책·가중치를
      실시간으로 노출한다(/api/transparency). 문서(docs/TRANSPARENCY.md)가 '약속'이라면
      이 스냅샷은 '현재 상태'다 — 둘을 대조하면 약속 위반이 드러난다.
   2. verify_story_archive(): 박제된 스토리의 Arweave 번들을 게이트웨이에서 직접 받아
@@ -72,18 +72,10 @@ def _sha256(text: str) -> str:
 
 # ── 1) 방법론 실시간 스냅샷 ───────────────────────────────────────────────────
 def build_snapshot() -> dict:
-    """서버가 지금 실제로 적용 중인 정책·가중치·게이트의 스냅샷(공개 API 용).
+    """서버가 지금 실제로 적용 중인 정책·가중치의 스냅샷(공개 API 용).
     import 는 함수 안에서 — 앱 기동 순서·순환 의존을 피하고 항상 현재 값을 읽는다."""
-    from services import pii, proxyfetch, value, volatility, wayback
+    from services import proxyfetch, value, volatility, wayback
     from services.collector import COLLECTOR_ENABLED, COMMUNITY_FEEDS
-    from services.dedup import DEDUP_ENABLED
-    from services.hunter import HUNTER_ENABLED
-    from services.llm import MIN_SOURCE_CONTENT, RELEVANCE_GATE_ENABLED
-    from services.promoter import (
-        PROMOTER_AUTO_CRITIQUE,
-        PROMOTER_ENABLED,
-        PROMOTER_MIN_VOLATILITY,
-    )
     from services.threshold import (
         DEFAULT_THRESHOLD,
         DYNAMIC_THRESHOLD_ENABLED,
@@ -101,24 +93,19 @@ def build_snapshot() -> dict:
     base = get_dynamic_base_threshold()
 
     return {
-        "mission": (
-            "AI 사냥개가 실시간 화제글을 발견·캡처하고, 삭제를 감시하며, 인간의 투표로 "
-            "Arweave 에 영구 박제하는 타임캡슐 아카이브. 검색이 구조적으로 놓치는 "
-            "'이미 삭제된 글'은 살아있을 때 잡아(collector) 죽은 뒤 공개(promoter)한다."
-        ),
+        "mission": "공개된 이야기의 출처 변화를 추적하고, 투표로 보존할 기록을 선택합니다.",
         "data_policy": {
             "public": [
-                "LLM 익명 재작성 스토리(stories.body)와 출처 URL·추적 상태",
+                "기존 공개 이야기와 출처 URL·추적 상태",
                 "박제 번들(스토리+투표 로그+출처 생존 증거, 서명 포함) — Arweave 공개",
                 "출처 본문의 sha256 지문(원문 아닌 지문만)",
             ],
             "private": [
                 "captured_posts 원본 본문(raw) — 절대 공개하지 않음(PII·명예훼손 보호)",
                 "비공개 HTML·첨부 이미지·해시 manifest·오프라인 읽기 사본(로컬 영속 볼륨)",
-                "수동 검토 큐(pending_review/blocked_pii)의 내용",
             ],
             "never_done": [
-                "원본 글의 무단 전문 공개(익명 재작성만 공개)",
+                "수집한 원문과 첨부 파일을 공개하거나 새 이야기로 발행하는 일",
                 "soft 삭제 신호(본문 패턴·리다이렉트)에 의한 자동·영구 박제",
                 "가치/삭제확률 점수에 의한 박제 결정(점수는 우선순위·표시 전용)",
             ],
@@ -144,51 +131,19 @@ def build_snapshot() -> dict:
         "modules": {
             "tracker": {"enabled": TRACKER_ENABLED,
                         "role": "출처 URL 삭제 추적(기준선 대비 변화 판정)"},
-            "hunter": {"enabled": HUNTER_ENABLED, "role": "주기적 스토리 자동 생성"},
             "collector": {"enabled": COLLECTOR_ENABLED, "feeds": len(COMMUNITY_FEEDS),
                           "role": "영속 발견 대기열 → 원문·이미지 비공개 보존 + 삭제 감시",
                           "durable_discovery": True,
                           "preservation_scope": "HTML + 본문에서 발견한 지원 이미지; 누락·잘림은 partial",
                           "originals_public": False},
-            "promoter": {"enabled": PROMOTER_ENABLED,
-                         "auto_critique": PROMOTER_AUTO_CRITIQUE,
-                         "min_volatility": PROMOTER_MIN_VOLATILITY,
-                         "role": "hard 삭제 확정 캡처글의 익명 재작성 공개 승격"},
             "wayback": wayback.get_status() | {
                 "role": "IA Save Page Now 위임 스냅샷(중립 제3자 증거)"},
             "proxy_observation": proxyfetch.get_status() | {
                 "role": "봇차단(추적 불가) 출처의 프록시 2차 관측 — soft 신호 전용"},
         },
-        "generation_gates": {
-            "note": (
-                "검색→생성 단계의 후보 선별 게이트(콘텐츠 질). 박제 결정·투표 임계값과는 "
-                "무관하다 — 무엇을 '쓸지'만 거르고, 무엇을 '박제할지'는 인간 투표가 정한다."
-            ),
-            "relevance_gate": RELEVANCE_GATE_ENABLED,
-            "min_source_content_chars": MIN_SOURCE_CONTENT,
-            "category_fit": {
-                "kindness": "비미담 부정필터(사기·괴담·돈분쟁 컷 + 선행 신호 화이트리스트)",
-                "critique": ("기업/노동/소비자/제도 부조리 신호 필수(positive gate) — "
-                             "스포츠·게임·연예·진영정치 글의 '비위 둔갑' 차단, 3차 폴백에서도 유지"),
-            },
-            "dedup": {
-                "enabled": DEDUP_ENABLED,
-                "role": (
-                    "이미 스토리로 만든 출처 URL(citation_checks 기지 목록)을 검색 후보에서 "
-                    "제외 — 같은 글의 근사 중복 스토리(투표 분산·이중 박제) 방지"
-                ),
-            },
-        },
-        "promotion_gates": {
-            "trigger": "hard 삭제(HTTP 404/410)만 자동 승격 — soft 는 절대 자동화하지 않음",
-            "pii_gate": [k for k, _ in pii._DETECTORS],
-            "critique_policy": ("자동" if PROMOTER_AUTO_CRITIQUE
-                                else "수동 검토(pending_review) — 명예훼손 노출 최소화"),
-            "anonymization": "원본 raw 본문 비공개, LLM 익명·헤지 재작성만 공개 + 출력 PII 재스캔",
-        },
         "scoring": {
             "note": (
-                "두 점수 모두 결정적(같은 입력→같은 출력)이며 캡처/승격 우선순위와 UI "
+                "두 점수 모두 결정적(같은 입력→같은 출력)이며 캡처 우선순위와 UI "
                 "배지에만 쓴다. 박제 여부·임계값에는 주입하지 않는다. 기준 연구: "
                 "docs/ARCHIVAL_CRITERIA.md"
             ),

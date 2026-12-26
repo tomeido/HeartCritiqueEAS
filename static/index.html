@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Heart &amp; Critique — 시간의 문지기</title>
-<meta name="description" content="AI 사냥개가 실시간 뉴스에서 따뜻한 선행과 대기업 비위를 건지고, 인간의 투표로 Arweave에 영구 박제하는 타임캡슐 아카이브."/>
+<meta name="description" content="이야기의 출처를 확인하고 투표로 보존할 기록을 선택하세요."/>
 <meta property="og:type" content="website"/>
 <meta property="og:site_name" content="Heart &amp; Critique"/>
 <meta property="og:title" content="Heart &amp; Critique — 시간의 문지기"/>
-<meta property="og:description" content="AI 사냥개가 건진 사실 · 인간 투표로 Arweave에 영구 박제"/>
+<meta property="og:description" content="이야기의 출처를 확인하고 투표로 보존할 기록을 선택하세요."/>
 <meta name="twitter:card" content="summary"/>
 <link rel="alternate" type="application/atom+xml" title="Heart & Critique — 모든 이야기" href="/feed/all.xml"/>
 <link rel="alternate" type="application/atom+xml" title="Heart & Critique — 박제된 이야기" href="/feed/archived.xml"/>
@@ -334,44 +334,6 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   color: #fff;
 }
 
-/* ── Generator (사냥개 호출 CTA) ──────────────────────────────────────────── */
-.gen-card {
-  text-align: center; padding: var(--sp-8) var(--sp-6);
-  position: relative; overflow: hidden;
-  border: 1px solid var(--border-strong); border-radius: var(--r-lg);
-  box-shadow: var(--shadow-md);
-  background: linear-gradient(180deg, rgba(255,253,248,.6), rgba(239,233,221,.35)), var(--bg-card-2);
-}
-.gen-card::before {
-  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
-  background: linear-gradient(90deg, var(--kindness-rule) 0 38%, var(--critique-rule) 38% 72%, var(--seal-gold) 72%);
-}
-.gen-eyebrow {
-  font-family: var(--font-sans); font-size: var(--fs-eyebrow); font-weight: 700;
-  letter-spacing: .22em; text-transform: uppercase; color: var(--muted); margin: 0 0 var(--sp-3);
-}
-.gen-card .copy {
-  font-family: var(--font-serif); font-weight: 700; font-size: var(--fs-lg);
-  color: var(--ink); margin: 0 0 var(--sp-5); line-height: 1.5;
-}
-.gen-sub { display: block; margin-top: var(--sp-2); font-family: var(--font-sans);
-  font-size: var(--fs-sm); font-weight: 400; color: var(--muted); }
-.gen-buttons { display: flex; gap: var(--sp-3); justify-content: center; flex-wrap: wrap; }
-.btn-gen {
-  flex: 1 1 150px; max-width: 230px;
-  padding: 14px 22px; font-family: var(--font-sans); font-size: var(--fs-base); font-weight: 700;
-  border-radius: var(--r-md); cursor: pointer; border: 0; color: #fff; letter-spacing: .01em;
-  transition: transform var(--t-fast), box-shadow var(--t-fast), opacity var(--t-fast);
-}
-.btn-gen:hover:not(:disabled) { transform: translateY(-2px); box-shadow: var(--shadow-md); }
-.btn-gen:active:not(:disabled) { transform: translateY(0); }
-.btn-gen:disabled { opacity: .5; cursor: not-allowed; }
-.btn-gen-kindness { background: linear-gradient(135deg, var(--kindness-accent), #b8741d); }
-.btn-gen-critique { background: linear-gradient(135deg, var(--critique-accent), var(--seal-wax-2)); }
-.btn-gen-random   { background: linear-gradient(135deg, var(--accent-1), var(--accent-2)); }
-/* setStatus()가 className을 'status'로 덮어쓰므로 margin은 id로 고정 */
-#gen-status { margin-top: var(--sp-3); }
-
 /* ── Featured card (피처-퍼스트) ──────────────────────────────────────────── */
 .list-item.feature {
   display: block; cursor: pointer; position: relative; overflow: hidden;
@@ -484,7 +446,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
   margin-bottom: var(--sp-5); padding-bottom: var(--sp-3); border-bottom: 1px solid var(--rule);
 }
-#story-time, #story-model { font-family: var(--font-mono); font-size: var(--fs-sm); color: var(--muted); }
+#story-time { font-family: var(--font-mono); font-size: var(--fs-sm); color: var(--muted); }
 .story-body {
   white-space: pre-wrap; font-family: var(--font-serif);
   line-height: 1.9; font-size: var(--fs-lg); color: var(--ink);
@@ -983,9 +945,6 @@ summary:focus-visible, .list-item:focus-visible, .chip:focus-visible,
   .header { align-items: flex-start; padding-bottom: var(--sp-4); }
   .brand h1 { font-size: 27px; }
   .brand .tagline { font-size: var(--fs-xs); }
-  .gen-card { padding: var(--sp-6) var(--sp-5); }
-  .gen-card .copy { font-size: var(--fs-md); }
-  .btn-gen { flex: 1 1 auto; min-width: 110px; padding: 12px 16px; font-size: 13px; }
   .list-item.feature { padding: var(--sp-5); }
   .feat-body { font-size: 21px; max-height: calc(1.5em * 5); }
   .feat-body .dropcap { font-size: 2.2em; }
@@ -1347,7 +1306,7 @@ summary:focus-visible, .list-item:focus-visible, .chip:focus-visible,
     <div class="brand">
       <p class="kicker">웹2.5 타임캡슐 아카이브</p>
       <h1>Heart &amp; Critique</h1>
-      <p class="tagline">AI 사냥개가 건진 사실 · 인간 투표로 Arweave에 영구 박제</p>
+      <p class="tagline">이야기의 출처를 확인하고 투표로 보존할 기록을 선택하세요.</p>
     </div>
     <div class="header-right">
       <button class="btn-sm btn-outline" id="sources-open" type="button" aria-controls="sources-collapse" aria-expanded="false">수집 사이트</button>
@@ -1363,26 +1322,11 @@ summary:focus-visible, .list-item:focus-visible, .chip:focus-visible,
     </div>
   </header>
 
-  <!-- 생성기 (사냥개 호출 CTA) -->
-  <div class="card gen-card">
-    <p class="gen-eyebrow">오늘의 의뢰 · AI 사냥개 호출</p>
-    <p class="copy" id="gen-copy">AI 사냥개에게 무엇을 시킬까요?
-      <span class="gen-sub">커뮤니티 게시판(더쿠·블라인드·FM코리아·디시 등)과 뉴스에서 미담·폭로를 길어 올립니다</span>
-    </p>
-    <div class="gen-buttons">
-      <button class="btn-gen btn-gen-kindness" data-category="kindness"><span aria-hidden="true">🌸</span> 따뜻한 미담</button>
-      <button class="btn-gen btn-gen-critique" data-category="critique"><span aria-hidden="true">🔥</span> 대기업 비위</button>
-      <button class="btn-gen btn-gen-random" data-category=""><span aria-hidden="true">🎲</span> 무작위</button>
-    </div>
-    <div class="status" id="gen-status" role="status" aria-live="polite"></div>
-  </div>
-
   <details class="dash-collapse sources-directory" id="sources-collapse">
     <summary><span>수집 사이트 <span class="sources-summary-count" id="sources-summary-count">대상 목록과 확인 결과</span></span></summary>
     <div class="dash-card">
       <p class="sources-intro">인기 사이트의 공개 게시판과 RSS를 확인합니다. 사이트별 수집 대상, 접근 상태와 최근 캡처 수를 살펴보세요.</p>
       <div class="sources-runtime" id="sources-runtime">목록을 열면 서버의 수집 설정과 마지막 확인 기록을 불러옵니다.</div>
-      <p class="sources-runtime" id="sources-storage" hidden></p>
       <div class="sources-toolbar">
         <div class="sources-search">
           <label for="sources-search">사이트 · 게시판 검색</label>
@@ -1399,7 +1343,7 @@ summary:focus-visible, .list-item:focus-visible, .chip:focus-visible,
       <p class="sources-message" id="sources-message" role="status" aria-live="polite"></p>
       <p class="sources-count" id="sources-count" role="status" aria-live="polite"></p>
       <ul class="sources-list" id="sources-list" aria-label="수집 사이트 목록" aria-busy="false"></ul>
-      <p class="source-note">결과는 서버가 마지막으로 확인한 기록입니다. ‘링크 미발견’은 게시판 구조 변경으로 발생할 수도 있습니다. 캡처 수는 새로 저장한 건수이며, 모든 글이 공개 이야기로 발행되는 것은 아닙니다.</p>
+      <p class="source-note">결과는 서버가 마지막으로 확인한 기록입니다. ‘링크 미발견’은 게시판 구조 변경으로 발생할 수도 있습니다. 새로 수집한 원문은 서버에 비공개로 보관합니다.</p>
     </div>
   </details>
 
@@ -1409,7 +1353,6 @@ summary:focus-visible, .list-item:focus-visible, .chip:focus-visible,
       <div class="story-meta">
         <span class="badge" id="story-badge"></span>
         <span class="muted text-sm" id="story-time"></span>
-        <span class="muted text-sm" id="story-model"></span>
         <button class="btn-sm btn-outline btn-share" id="btn-share" style="margin-left:auto"
                 title="이 글의 링크 공유" aria-label="이 글의 링크 공유">🔗 공유</button>
         <button class="btn-sm btn-outline btn-receipt" id="btn-receipt" style="margin-left:6px"
@@ -1592,7 +1535,7 @@ summary:focus-visible, .list-item:focus-visible, .chip:focus-visible,
         <a href="/feed/deleted.xml">사라진 출처</a>
       </div>
 
-      <!-- 투명성: 지금 적용 중인 정책·가중치·게이트 실시간 공개 (우릴 믿지 말고 검증하라) -->
+      <!-- 투명성: 지금 적용 중인 정책·가중치 실시간 공개 (우릴 믿지 말고 검증하라) -->
       <div class="feed-links">
         <span class="feed-label">🔍 투명성:</span>
         <a href="/api/transparency" target="_blank" rel="noopener">방법론·정책 실시간 스냅샷 (JSON)</a>
@@ -1654,9 +1597,13 @@ let archivePollTimer = null;
 
 // ── 테마 관리 (LocalStorage + 3Way Toggle) ──────────────────────────────────
 const THEME_KEY = 'hc_theme_mode';
+// 저장소를 차단한 브라우저에서도 목록과 테마 전환은 작동해야 한다.
+function readPreference(key) {
+  try { return localStorage.getItem(key); } catch (_) { return null; }
+}
+let themeMode = readPreference(THEME_KEY) || 'auto';
 function initTheme() {
-  const t = localStorage.getItem(THEME_KEY) || 'auto';
-  applyTheme(t);
+  applyTheme(themeMode);
   
   const btn = document.getElementById('theme-btn');
   if (btn) {
@@ -1664,8 +1611,7 @@ function initTheme() {
   }
   
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
-    const current = localStorage.getItem(THEME_KEY) || 'auto';
-    if (current === 'auto') {
+    if (themeMode === 'auto') {
       applyTheme('auto');
     }
   });
@@ -1688,13 +1634,14 @@ function applyTheme(t) {
   }
 }
 function toggleTheme() {
-  const current = localStorage.getItem(THEME_KEY) || 'auto';
+  const current = themeMode;
   let next = 'auto';
   if (current === 'auto') next = 'light';
   else if (current === 'light') next = 'dark';
   else next = 'auto';
   
-  localStorage.setItem(THEME_KEY, next);
+  themeMode = next;
+  try { localStorage.setItem(THEME_KEY, next); } catch (_) {}
   applyTheme(next);
   
   const label = next === 'auto' ? '시스템 설정' : next === 'dark' ? '어두운 테마' : '밝은 테마';
@@ -1703,11 +1650,14 @@ function toggleTheme() {
 
 // ── 마지막 방문 추적 (localStorage) ────────────────────────────────────────
 const LAST_SEEN_KEY = 'hc_last_seen_v1';
+let lastSeenFallback = '';
 function getLastSeen() {
-  return localStorage.getItem(LAST_SEEN_KEY) || '';
+  return readPreference(LAST_SEEN_KEY) || lastSeenFallback;
 }
 function markAsSeen() {
-  localStorage.setItem(LAST_SEEN_KEY, new Date().toISOString());
+  lastSeenFallback = new Date().toISOString();
+  try { localStorage.setItem(LAST_SEEN_KEY, lastSeenFallback); } catch (_) {}
+  document.querySelectorAll('#story-list .new-badge').forEach(badge => badge.remove());
   updateBadges();
 }
 // ISO 문자열 사전식 비교는 타임존 표기('Z' vs '+00:00') 차이로 어긋날 수 있어
@@ -1737,7 +1687,7 @@ async function init() {
     // devnet(테스트넷)이면 실제 영속성과 카피를 일치시킨다.
     if (!isPermanent()) {
       const tl = document.querySelector('.tagline');
-      if (tl) tl.textContent = 'AI 사냥개가 건진 사실 · 인간 투표로 Arweave에 박제 (현재 devnet 테스트넷 · 임시 보관)';
+      if (tl) tl.textContent = '출처를 확인하고 보존할 이야기에 투표하세요. 현재 테스트넷에 임시 보관됩니다.';
     }
     if (cfg.auth_mode === 'guest' || !(cfg.supabase_url && cfg.supabase_anon_key)) {
       // Supabase 미설정(서버는 SQLite 로컬 백엔드): 게스트 신원으로 투표.
@@ -1791,13 +1741,14 @@ function handleHashRoute() {
   if (m && m[1]) {
     // 이미 그 글을 보고 있으면(우리가 setStoryHash 로 주소만 바꾼 경우 등) 재요청 생략.
     const cur = currentStory?.id || currentStory?.story_id;
-    if (cur === m[1]) return;
+    if (cur === m[1]) { cancelStoryLoad(); return; }
     loadAndShowStory(m[1]);
     return;
   }
   // #story= 가 아닌 해시(홈으로 뒤로가기 등): 단, Supabase OAuth 토큰 조각(#access_token=…)은
   // 건드리지 않는다(로그인 복귀 흐름 보호 — detectSessionInUrl 가 소비하게 둔다).
   if (hash.indexOf('access_token') !== -1) return;
+  cancelStoryLoad();
   // 열려 있던 글 카드를 닫아 주소창(홈)과 화면 상태를 일치시킨다(stale 카드 방지).
   if (currentStory) {
     const closingId = currentStory.id || currentStory.story_id;
@@ -1818,12 +1769,12 @@ window.addEventListener('popstate', handleHashRoute);
 // ✕ 닫기: 열린 글 카드를 닫고 주소창의 #story= 를 지워 화면·주소를 일치시킨다.
 // (replaceState 는 hashchange 미발화 → handleHashRoute 와 이중 처리 없음)
 function closeStoryCard() {
+  cancelStoryLoad();
   const card = document.getElementById('story-card');
   if (!card || card.classList.contains('hidden')) return;
   card.classList.add('hidden');
   const closingId = currentStory?.id || currentStory?.story_id;
   currentStory = null;
-  // 폴링 가드(pollForArchive)는 currentStory=null 이면 curId falsy 로 계속 돌므로 여기서 반드시 끊는다.
   if (archivePollTimer) { clearTimeout(archivePollTimer); archivePollTimer = null; }
   if (/^#story=/.test(window.location.hash)) {
     try { history.replaceState(null, '', window.location.pathname + window.location.search); }
@@ -2273,42 +2224,9 @@ function sourceTime(value, fallback = '확인 전') {
   }))}</time>`;
 }
 
-function storageBytes(value) {
-  if (!Number.isFinite(value) || value < 0) return '확인 전';
-  if (value === 1e12) return '1 TB';
-  if (value >= 2 ** 30) return (value / 2 ** 30).toFixed(2) + ' GiB';
-  if (value >= 2 ** 20) return (value / 2 ** 20).toFixed(1) + ' MiB';
-  if (value >= 1024) return (value / 1024).toFixed(1) + ' KiB';
-  return value + ' B';
-}
-
-function renderCaptureStorage(data) {
-  const panel = document.getElementById('sources-storage');
-  const storage = data.storage;
-  panel.hidden = !storage || storage.backend !== 'drive';
-  if (panel.hidden) return;
-  const selected = data.selection?.selected_today;
-  const errors = {
-    drive_oauth_credentials_required: '운영 계정 연결 대기',
-    drive_oauth_refresh_failed: '운영 계정 재인증 필요',
-    drive_archive_full: '보존 공간 부족',
-    drive_account_full: '계정 저장 공간 부족'
-  };
-  const state = storage.ready ? '연결됨' : (errors[storage.last_error] || (storage.last_error ? '연결 확인 필요' : '첫 확인 대기'));
-  const lines = [
-    'Google Drive ' + state + ' · ' + storageBytes(storage.used_bytes) + ' / ' + storageBytes(storage.limit_bytes),
-    '오늘(UTC) 선정 ' + (Number.isFinite(selected) ? selected + '건' : '확인 전') + ' · 압축 업로드 ' + storageBytes(storage.uploaded_bytes_today),
-    '로컬 임시 파일 ' + storageBytes(storage.local_temp_bytes) + ' / ' + storageBytes(storage.local_temp_limit_bytes)
-  ];
-  if (storage.legacy_local_bytes !== 0) lines.push('기존 로컬 보존본 ' + storageBytes(storage.legacy_local_bytes));
-  if (storage.quota_warning) lines.push('Drive 보존 한도의 90% 이상을 사용했습니다.');
-  panel.textContent = lines.join('  ·  ');
-}
-
 function renderSources() {
   if (!sourcesSnapshot) return;
   const data = sourcesSnapshot;
-  renderCaptureStorage(data);
   const sources = data.sources;
   const enabledCount = sources.filter(source => source.enabled).length;
   const problemCount = sources.filter(sourceNeedsAttention).length;
@@ -2331,7 +2249,11 @@ function renderSources() {
     ? `<br>최근 주기: 새 링크 ${escHtml(result.discovered)}건 · 신규 캡처 ${escHtml(result.captured)}건` : '';
   const backlog = result && Number.isFinite(result.queue_pending)
     ? `<br>보존 대기 ${escHtml(result.queue_pending)}건${Number.isFinite(result.queue_retry) ? ` · 재시도 ${escHtml(result.queue_retry)}건` : ''}` : '';
-  document.getElementById('sources-runtime').innerHTML = `<strong>${runtimeTitle}</strong>${runtimeDetail}<br>최근 수집 주기 ${sourceTime(data.last_poll_at, '아직 실행 기록 없음')}${next}${lastResult}${backlog}`;
+  const selected = Number.isFinite(data.selection?.selected_today)
+    ? ' · 오늘(UTC) 선정 ' + escHtml(data.selection.selected_today) + '건' : '';
+  const paused = result?.storage_available === false
+    ? '<br>서버 저장 공간을 확인하는 동안 새 원문 보존을 일시 중단합니다.' : '';
+  document.getElementById('sources-runtime').innerHTML = `<strong>${runtimeTitle}</strong>${runtimeDetail}<br>최근 수집 주기 ${sourceTime(data.last_poll_at, '아직 실행 기록 없음')}${next}${lastResult}${backlog}${selected}${paused}`;
 
   const query = document.getElementById('sources-search').value.trim().toLocaleLowerCase('ko-KR');
   const filtered = sources.filter(source => {
@@ -2451,11 +2373,10 @@ async function loadStats() {
       `<span>총 <b>${d.votes.total}</b>표</span>`,
       `<span>출처 추적 <b>${ct.total || 0}</b>개 (살아있음 ${ct.live || 0} · 삭제 ${ct.deleted || 0} · 차단 ${ct.blocked || 0})</span>`,
     ];
-    // 선제 수집·승격·Wayback 은 선택 모듈 — 데이터가 있을 때만 노출(미설정 환경 소음 방지).
-    // 미션의 핵심 경로(살아있을 때 캡처 → 삭제 감시 → 승격)가 실제로 도는지 한눈에 보인다.
+    // 수집·보존 통계는 데이터가 있을 때만 표시한다.
     const cap = d.captured || {};
     if (cap.total) {
-      detail.push(`<span>🪦 선제 캡처 <b>${cap.total}</b>건 (원본 삭제 ${cap.hard_deleted || 0} · 복원 공개 ${cap.promoted || 0})</span>`);
+      detail.push(`<span>🪦 선제 캡처 <b>${cap.total}</b>건 (원본 삭제 ${cap.hard_deleted || 0})</span>`);
     }
     const wb = d.wayback || {};
     if (wb.success) {
@@ -2463,37 +2384,18 @@ async function loadStats() {
     }
     document.getElementById('dash-detail').innerHTML = detail.join('');
 
-    // 동적 임계값 정보 + 사냥꾼 상태
+    // 동적 임계값 정보
     const ti = document.getElementById('threshold-info');
     const th = d.threshold || {};
-    const h = d.hunter || {};
     const lines = [];
     if (th.dynamic) {
       let tline = `⚖️ 활성 투표자 <b>${th.active_voters}</b>명 (최근 7일) · 박제 임계값 <b>${th.base}</b>표`;
-      // 발행량 기반 난이도 보정(비트코인 retarget 풍): 최근 창의 생성 수로 임계값 ±조정
+      // 발행량 기반 난이도 보정(비트코인 retarget 풍): 최근 발행량으로 임계값 ±조정
       if (th.issuance_adjust) {
         const sign = th.issuance_adjust > 0 ? '+' : '';
         tline += ` <span style="opacity:.7">⛏ 최근 발행 ${th.issuance_count}건 → 난이도 ${sign}${th.issuance_adjust}</span>`;
       }
       lines.push(tline);
-    }
-    if (h.enabled) {
-      const next = h.next_hunt_at ? new Date(h.next_hunt_at) : null;
-      let hunterLine = `🐕 자동 사냥꾼 동작 중`;
-      if (next) {
-        const diffMs = next - new Date();
-        if (diffMs > 0) {
-          const mins = Math.round(diffMs / 60000);
-          const human = mins > 60 ? `${Math.round(mins/60)}시간 ${mins % 60}분` : `${mins}분`;
-          hunterLine += ` · 다음 사냥 <b>${human}</b> 후`;
-        } else {
-          hunterLine += ` · <b>곧 사냥</b>`;
-        }
-      }
-      if (h.last_result?.skipped) {
-        hunterLine += ` <span style="opacity:.7">(${escHtml(h.last_result.reason || 'paused')})</span>`;
-      }
-      lines.push(hunterLine);
     }
     if (lines.length) {
       ti.innerHTML = lines.join('<br>');
@@ -2539,16 +2441,14 @@ function renderTransparency(snap) {
   const e_ = escHtml;
   const dp = snap.data_policy || {};
   const th = snap.threshold_policy || {};
-  const gg = snap.generation_gates || {};
-  const pg = snap.promotion_gates || {};
   const lim = snap.known_limits || {};
   const ar = snap.archive || {};
   const mods = snap.modules || {};
 
   const li = (arr) => (arr || []).map((t) => `<li>${e_(t)}</li>`).join('');
   const modNames = {
-    tracker: '출처 삭제 추적', hunter: '자동 사냥꾼', collector: '선제 수집기',
-    promoter: '캡처→공개 승격', wayback: 'Wayback 위임', proxy_observation: '프록시 관측',
+    tracker: '출처 삭제 추적', collector: '선제 수집기',
+    wayback: 'Wayback 위임', proxy_observation: '프록시 관측',
   };
   const modCards = Object.entries(mods).map(([k, m]) => {
     const on = !!(m && m.enabled);
@@ -2589,26 +2489,6 @@ function renderTransparency(snap) {
     <div class="tp-section">
       <div class="tp-title">🧩 지금 돌고 있는 모듈</div>
       <div class="tp-modules">${modCards}</div>
-    </div>
-
-    <div class="tp-section">
-      <div class="tp-title">🧪 무엇을 쓸지 거르는 게이트 (콘텐츠 질)</div>
-      <div class="tp-kv">
-        <span>적합성 게이트 <b>${gg.relevance_gate ? '켜짐' : '꺼짐'}</b></span>
-        <span>최소 본문 길이 <b>${e_(String(gg.min_source_content_chars ?? '-'))}자</b></span>
-        <span>중복 출처 제외 <b>${(gg.dedup && gg.dedup.enabled) ? '켜짐' : '꺼짐'}</b></span>
-      </div>
-      <div class="tp-note">${e_(gg.note || '')}</div>
-    </div>
-
-    <div class="tp-section">
-      <div class="tp-title">🪦 삭제된 원본의 복원 공개 게이트</div>
-      <ul class="tp-list">
-        <li>트리거: ${e_(pg.trigger || '-')}</li>
-        <li>개인정보 검사 ${Array.isArray(pg.pii_gate) ? `<b>${pg.pii_gate.length}종</b> (${e_(pg.pii_gate.join(', '))})` : '-'}</li>
-        <li>기업 비위(critique) 승격: ${e_(pg.critique_policy || '-')}</li>
-        <li>${e_(pg.anonymization || '')}</li>
-      </ul>
     </div>
 
     <div class="tp-section">
@@ -3061,61 +2941,13 @@ function restoreReturnStory() {
   loadAndShowStory(sid);
 }
 
-// ── 스토리 생성 ────────────────────────────────────────────────────────────
-async function generateStory(btn, category) {
-  const allBtns = document.querySelectorAll('.btn-gen');
-  const orig = btn.innerHTML;
-  allBtns.forEach(b => b.disabled = true);
-  btn.setAttribute('aria-busy', 'true');
-  btn.innerHTML = '<span class="spin" aria-hidden="true"></span> 사냥 중…';
-  setStatus('gen-status', '');
-
-  try {
-    const url = category ? `/api/story?category=${category}` : '/api/story';
-    const resp = await fetch(url, { method: 'POST' });
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    const data = await resp.json();
-    // 생성 응답은 gap_score·deleted_count 등 추적/격차 필드를 빼고 온다. 전체 레코드를
-    // 다시 받아 상세 카드가 목록 행과 동일한 신호를 보이게 한다(실패 시 부분 데이터로 폴백).
-    let full = null;
-    try {
-      const fr = await fetch(`/api/stories/${data.story_id}`);
-      if (fr.ok) full = await fr.json();
-    } catch (_) { /* 폴백 */ }
-    showStory(full || {
-      id: data.story_id,
-      category: data.category,
-      body: data.body,
-      citations: data.citations,
-      created_at: new Date().toISOString(),
-      vote_count: 0,
-      arweave_url: null,
-      arweave_tx_id: null,
-      archived_at: null,
-      provider: data.provider,
-      model: data.model,
-    });
-    loadStoryList();
-    loadStats();
-  } catch (e) {
-    setStatus('gen-status', '실패: ' + e.message, 'err');
-    toast('이야기 생성 실패', 'error');
-  } finally {
-    btn.removeAttribute('aria-busy');
-    btn.innerHTML = orig;
-    allBtns.forEach(b => b.disabled = false);
-  }
-}
-
-document.querySelectorAll('.btn-gen').forEach(btn => {
-  btn.onclick = () => generateStory(btn, btn.dataset.category);
-});
 document.getElementById('btn-recheck').onclick = recheckCurrent;
 document.getElementById('btn-share').onclick = shareStory;
 document.getElementById('btn-receipt').onclick = makeReceipt;
 document.getElementById('btn-close-story').onclick = closeStoryCard;
 
 function showStory(s) {
+  cancelStoryLoad();
   currentStory = s;
   setStoryHash(s.id || s.story_id);   // 주소창을 이 글로 → 공유·새로고침·뒤로가기 가능
   if (archivePollTimer) { clearTimeout(archivePollTimer); archivePollTimer = null; }
@@ -3141,8 +2973,6 @@ function showStory(s) {
   badge.className = 'badge ' + (s.category === 'kindness' ? 'badge-kindness' : 'badge-critique');
 
   document.getElementById('story-time').textContent = s.created_at ? formatRelative(s.created_at) : '';
-  document.getElementById('story-model').textContent =
-    (s.provider && s.model) ? ` · ${s.provider} ${s.model}` : '';
   
   const sbEl = document.getElementById('story-body');
   sbEl.classList.toggle('no-dropcap', !leadsWithLetter(s.body));
@@ -3381,26 +3211,29 @@ function renderDeletionAlert(deletedCount, blockedCount) {
 }
 
 async function recheckCurrent() {
-  if (!currentStory?.id) return;
+  const storyId = currentStory?.id;
+  if (!storyId) return;
   const btn = document.getElementById('btn-recheck');
   const orig = btn.innerHTML;
   btn.disabled = true;
   btn.setAttribute('aria-busy', 'true');
   btn.innerHTML = '<span class="spin" aria-hidden="true"></span> 재검사 중';
   try {
-    const r = await fetch(`/api/recheck/${currentStory.id}`, { method: 'POST' });
+    const r = await fetch(`/api/recheck/${storyId}`, { method: 'POST' });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const data = await r.json();
-    toast(`출처 ${data.checked}개 재검사 완료`, 'success');
-    // 다시 로드
-    const sr = await fetch(`/api/stories/${currentStory.id}`);
-    const s = await sr.json();
-    currentStory = s;
-    redrawCitations(s.citations || [], s.deleted_count || 0, s.blocked_count || 0);
     loadStoryList();
     loadStats();
+    if (currentStory?.id !== storyId) return;
+    const sr = await fetch(`/api/stories/${storyId}`);
+    if (!sr.ok) throw new Error(`HTTP ${sr.status}`);
+    const s = await sr.json();
+    if (currentStory?.id !== storyId) return;
+    toast(`출처 ${data.checked}개 재검사 완료`, 'success');
+    currentStory = s;
+    redrawCitations(s.citations || [], s.deleted_count || 0, s.blocked_count || 0);
   } catch (e) {
-    toast('재검사 실패: ' + e.message, 'error');
+    if (currentStory?.id === storyId) toast('재검사 실패: ' + e.message, 'error');
   } finally {
     btn.removeAttribute('aria-busy');
     btn.disabled = false;
@@ -3570,12 +3403,13 @@ function pollForArchive(storyId, attempt = 0) {
 
   archivePollTimer = setTimeout(async () => {
     // 사용자가 다른 글로 이동했으면 폴링 중단 (엉뚱한 글에 '박제 완료' 토스트 방지)
-    const curId = currentStory?.id || currentStory?.story_id;
-    if (curId && curId !== storyId) return;
+    const stillOpen = () => (currentStory?.id || currentStory?.story_id) === storyId;
+    if (!stillOpen()) return;
     try {
       const r = await fetch(`/api/stories/${storyId}`);
       if (!r.ok) throw new Error();
       const s = await r.json();
+      if (!stillOpen()) return;
       if (s.arweave_tx_id) {
         currentStory = { ...currentStory, ...s };
         showArchiveHero(s.arweave_url, s.arweave_tx_id, s.archived_at);
@@ -3592,7 +3426,7 @@ function pollForArchive(storyId, attempt = 0) {
         pollForArchive(storyId, attempt + 1);
       }
     } catch {
-      pollForArchive(storyId, attempt + 1);
+      if (stillOpen()) pollForArchive(storyId, attempt + 1);
     }
   }, 8000);
 }
@@ -3872,6 +3706,7 @@ function restoreStoryList() {
         || !Array.isArray(saved?.stories) || saved.stories.length > 100
         || !saved.stories.every(s => s && typeof s.id === 'string' && typeof s.body === 'string')) return;
     allStories = saved.stories;
+    loadedQuery = '';
     renderStoryList();
     updateBadges();
   } catch (_) { /* 저장소 차단·구버전 데이터는 일반 네트워크 조회로 폴백 */ }
@@ -3884,12 +3719,23 @@ function cacheStoryList(stories) {
   } catch (_) { /* 용량 부족·저장소 차단이 목록 표시를 막지 않게 한다. */ }
 }
 
-let storyListRequest = 0;
-async function loadStoryList() {
-  const requestId = ++storyListRequest;
+let listController = null;
+let loadedQuery = null;
+let listTag = null;
+async function loadStoryList({ background = false } = {}) {
+  // 주기 갱신은 사용자가 시작한 요청에 양보하고, 새 검색은 이전 전송을 중지한다.
+  if (background && listController) return;
+  listController?.abort();
+  const controller = new AbortController();
+  listController = controller;
+  const timeout = setTimeout(() => controller.abort(), 15000);
   const query = searchQuery;
+  const listing = document.getElementById('story-list');
+  const status = document.getElementById('search-status');
+  listing.setAttribute('aria-busy', 'true');
+  document.getElementById('story-search-clear').hidden = !query;
   const searchIcon = document.querySelector('.list-search-icon');
-  if (searchIcon) {
+  if (!background) {
     searchIcon.classList.add('spin');
     searchIcon.textContent = '';
   }
@@ -3898,31 +3744,53 @@ async function loadStoryList() {
     const url = query
       ? `/api/stories?limit=200&q=${encodeURIComponent(query)}`
       : '/api/stories?limit=100';
-    const resp = await fetch(url);
+    const resp = await fetch(url, { signal: controller.signal });
+    if (controller !== listController) return;
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    const stories = await resp.json();
-    if (requestId !== storyListRequest) return;
-    allStories = stories;
-    displayLimit = 10; // 목록 새로 조회 시 노출 개수 초기화
-    renderStoryList();
+    // 브라우저가 304를 기존 200 응답과 합친다. 같은 목록은 다시 파싱하거나
+    // DOM을 교체하지 않아 키보드 포커스·선택 영역과 펼친 분량을 유지한다.
+    const tag = resp.headers?.get('etag');
+    if (background && tag && tag === listTag && loadedQuery === query) {
+      listing.querySelectorAll('time[datetime]').forEach(el => {
+        const label = formatRelative(el.dateTime);
+        if (el.textContent !== label) el.textContent = label;
+      });
+    } else {
+      const stories = await resp.json();
+      if (controller !== listController) return;
+      if (!Array.isArray(stories)) throw new Error('Invalid story list');
+      allStories = stories;
+      listTag = tag;
+      loadedQuery = query;
+      renderStoryList();
+    }
     updateBadges();
     updateSearchStatus();
-    if (!query) cacheStoryList(stories);
+    if (!query) cacheStoryList(allStories);
   } catch (e) {
-    if (requestId !== storyListRequest) return;
+    if (controller !== listController) return;
     console.error('[stories] load failed', e);
     // 빈 상태(=없음)와 실패(=에러)를 구분해서 사용자에게 알린다.
-    const el = document.getElementById('story-list');
-    if (el && !allStories.length) {
-      el.innerHTML = `
+    if (query !== loadedQuery || !allStories.length) {
+      allStories = [];
+      loadedQuery = listTag = null;
+      status.hidden = true;
+      document.getElementById('load-more-container').style.display = 'none';
+      listing.innerHTML = `
         <div class="empty">
           <div class="empty-icon">⚠️</div>
           <div class="empty-text">목록을 불러오지 못했습니다.</div>
           <button class="btn-sm" onclick="loadStoryList()" style="margin-top:10px">다시 시도</button>
         </div>`;
+    } else {
+      status.textContent = '새로고침에 실패해 이전 목록을 표시하고 있습니다.';
+      status.hidden = false;
     }
   } finally {
-    if (requestId === storyListRequest && searchIcon) {
+    clearTimeout(timeout);
+    if (controller === listController) {
+      listController = null;
+      listing.setAttribute('aria-busy', 'false');
       searchIcon.classList.remove('spin');
       searchIcon.textContent = '🔍';
     }
@@ -4037,7 +3905,7 @@ function renderStoryList() {
       <div class="empty">
         <div class="empty-icon">${currentFilter === 'archived' ? '🗄' : '📭'}</div>
         <div class="empty-text">해당 카테고리의 이야기가 없습니다.</div>
-        ${currentFilter !== 'all' ? '<div style="margin-top:16px"><button class="btn-sm btn-outline" onclick="document.querySelector(\'.chip[data-filter=all]\').click()">전체 보기로 돌아가기</button></div>' : '<div style="margin-top:16px"><button class="btn-sm btn-outline" onclick="document.querySelector(\'.gen-card\').scrollIntoView({ behavior: \'smooth\', block: \'start\' })">새 이야기 의뢰하기</button></div>'}
+        ${currentFilter !== 'all' ? '<div style="margin-top:16px"><button class="btn-sm btn-outline" onclick="document.querySelector(\'.chip[data-filter=all]\').click()">전체 보기로 돌아가기</button></div>' : ''}
       </div>`;
     return;
   }
@@ -4045,6 +3913,7 @@ function renderStoryList() {
   const visibleStories = stories.slice(0, displayLimit);
   const defaultTh = cfg?.vote_threshold || 3;
   const lastSeen = getLastSeen();
+  const focusedId = el.contains(document.activeElement) && document.activeElement.dataset.id;
   el.innerHTML = '';
   const useFeature = (currentFilter === 'all' && !searchQuery);   // 전체 탭·비검색일 때만 첫 글을 1면 피처로
 
@@ -4056,7 +3925,8 @@ function renderStoryList() {
     const threshold = s.effective_threshold || defaultTh;
     const pct = Math.min(100, (s.vote_count / threshold) * 100);
     const urgent = s.urgency === 'high';
-    const isNew = lastSeen && (s.created_at || '') > lastSeen;   // 기존 판정 유지
+    const isNew = newerThan(s.created_at, lastSeen);
+    const time = `<time datetime="${escHtml(s.created_at || '')}">${formatRelative(s.created_at)}</time>`;
     const newMark = isNew ? '<span class="new-badge">NEW</span>' : '';
 
     const dC = s.deleted_count || 0, bC = s.blocked_count || 0;
@@ -4096,7 +3966,7 @@ function renderStoryList() {
         <div class="feat-kicker">${newMark}<span class="feat-label">${label}${capTag}${delTag}</span></div>
         <div class="feat-body">${featBodyHtml(s.body)}</div>
         <div class="feat-foot">
-          <span>${formatRelative(s.created_at)}</span>${foot}
+          <span>${time}</span>${foot}
           <span class="feat-cta">전문 읽고 박제하기</span>
         </div>`;
     } else {
@@ -4106,7 +3976,7 @@ function renderStoryList() {
         <span class="badge ${badgeCls}" style="flex-shrink:0;margin-top:2px">${badgeTxt}</span>
         <div class="list-body">${newMark}${escHtml((s.body || '').slice(0, 140))}</div>
         <div class="list-meta">
-          <div>${formatRelative(s.created_at)}</div>
+          <div>${time}</div>
           <div>
             ${isArchived
               ? `<span style="color:var(--seal-wax);font-weight:600">🗄 박제됨</span>`
@@ -4123,17 +3993,35 @@ function renderStoryList() {
     div.onclick = () => loadAndShowStory(s.id);
     div.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); loadAndShowStory(s.id); } };
     el.appendChild(div);
+    if (div.dataset.id === focusedId) div.focus({ preventScroll: true });
   });
 }
+
+let pendingDetail = null;
+function cancelStoryLoad() {
+  pendingDetail?.controller.abort();
+  pendingDetail = null;
+}
 async function loadAndShowStory(storyId) {
+  if (pendingDetail?.storyId === storyId) return;
+  cancelStoryLoad();
+  const controller = new AbortController();
+  pendingDetail = { storyId, controller };
+  const timeout = setTimeout(() => controller.abort(), 15000);
   try {
-    const resp = await fetch(`/api/stories/${storyId}`);
+    const resp = await fetch(`/api/stories/${storyId}`, { signal: controller.signal });
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const s = await resp.json();
+    if (pendingDetail?.controller !== controller) return;
+    pendingDetail = null;
     showStory(s);
   } catch (e) {
-    console.error('[story] load failed', e);
-    toast('이야기를 불러오지 못했습니다: ' + e.message, 'error');
+    if (pendingDetail?.controller !== controller) return;
+    const reason = controller.signal.aborted ? '응답 시간이 초과됐습니다. 다시 시도해 주세요.' : e.message;
+    toast('이야기를 불러오지 못했습니다: ' + reason, 'error');
+  } finally {
+    clearTimeout(timeout);
+    if (pendingDetail?.controller === controller) pendingDetail = null;
   }
 }
 
@@ -4145,7 +4033,7 @@ async function loadAndShowStory(storyId) {
   let debounce = null;
   const run = () => {
     const v = input.value.trim();
-    if (v === searchQuery) return;   // 변화 없으면 재요청 생략
+    if (v === searchQuery && (listController || loadedQuery === v)) return;
     searchQuery = v;
     displayLimit = 10;
     loadStoryList();
@@ -4250,11 +4138,11 @@ function featBodyHtml(body) {
   return `<span class="dropcap">${escHtml(first)}</span>${escHtml(trimmed.slice(first.length))}`;
 }
 
-// 자동 사냥꾼이 백그라운드로 쌓는 새 글/통계를 주기적으로 반영.
+// 투표 현황과 출처의 변경 사항을 주기적으로 반영한다.
 // 탭이 숨겨져 있으면 건너뛰어 불필요한 요청을 줄인다.
 setInterval(() => {
   if (document.hidden) return;
-  loadStoryList();
+  loadStoryList({ background: true });
   loadStats();
   loadSources();
   loadWallet();   // 잔액·박제 가능 글 수·비용을 실시간 갱신(탭 보일 때만)

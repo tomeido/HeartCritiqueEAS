@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from services import capture_bundles, collector, discovery, drive_store, originality, preservation, promoter
+from services import collector, discovery, originality, preservation
 from services.localdb import LocalClient
 
 
@@ -23,17 +23,16 @@ def test_selection_covers_private_originals(title, body, images, selected):
 
 
 @pytest.fixture
-def db(monkeypatch):
+def db(monkeypatch, tmp_path):
     database = LocalClient(":memory:", engine="sqlite")
-    monkeypatch.setenv("CAPTURE_BACKEND", "drive")
+    monkeypatch.setattr(collector, "COLLECTOR_ORIGINALS_ONLY", True)
     monkeypatch.setattr(collector, "get_db", lambda: database)
-    monkeypatch.setattr(promoter, "get_db", lambda: database)
     monkeypatch.setattr(collector, "COMMUNITY_FEEDS", [("source", "https://example.org/rss")])
     monkeypatch.setattr(collector, "_source_results", {})
     monkeypatch.setattr(collector, "_selection_day", None)
     monkeypatch.setattr(collector, "_selected_today", None)
     monkeypatch.setattr(collector, "_enqueue_wayback", lambda *_: None)
-    monkeypatch.setattr(drive_store, "preflight", lambda: {"ready": True})
+    monkeypatch.setattr(preservation, "CAPTURE_ROOT", tmp_path / "captures")
 
     async def no_sleep():
         pass
@@ -78,18 +77,17 @@ def test_metadata_only_review_released_without_media_retry_or_host_cooldown(db, 
 
 
 @pytest.mark.parametrize("use_recheck", [True, False])
-def test_remote_capture_never_persists_inline_body_and_records_selection(db, monkeypatch, use_recheck):
+def test_selected_article_is_saved_and_verified_locally(db, monkeypatch, use_recheck):
     url = "https://example.org/review"
     item = {"url": url, "title": "그래픽카드 사용기", "summary": None}
     text = "그래픽카드를 직접 장착했고, 이전 모델과 비교해 한 시간 동안 평균 전력을 측정했습니다."
     async def fetch(*args, **_kwargs):
-        return live(url, text, [])
-    async def preserve(*_args):
-        return {"manifest_path": "versions/test/first/manifest.json", "manifest_sha256": "hash",
-                "state": "complete", "body_ref": "versions/test/first/body.txt",
-                "media_saved": 0, "article_text_sha256": hashlib.sha256(text.encode()).hexdigest()}
+        obs = live(url, text, [])
+        obs["article_hash"] = hashlib.sha256(text.encode()).hexdigest()
+        obs["capture"].update(raw_body=f"<article>{text}</article>".encode(), final_url=url,
+                              http_code=200, fetched_at=datetime.now(timezone.utc).isoformat())
+        return obs
     monkeypatch.setattr(collector, "fetch_observation", fetch)
-    monkeypatch.setattr(preservation, "preserve_capture", preserve)
     if use_recheck:
         db.table("captured_posts").insert({"url": url, "title": item["title"], "source": "source"}).execute()
         assert asyncio.run(collector.recheck_captured_batch()) == 1
@@ -97,18 +95,19 @@ def test_remote_capture_never_persists_inline_body_and_records_selection(db, mon
         stub_feed(monkeypatch, [item])
         assert asyncio.run(collector.poll_feeds(None))["captured"] == 1
     row = db.table("captured_posts").select("*").execute().data[0]
-    assert row["body_text"] is None and row["captured_at"] and row["selected_at"]
-    assert row["body_ref"].endswith("body.txt") and row["content_hash"] == hashlib.sha256(text.encode()).hexdigest()
+    assert row["body_text"] == text and row["captured_at"] and row["selected_at"]
+    assert row["body_ref"] is None and row["content_hash"] == hashlib.sha256(text.encode()).hexdigest()
+    report = preservation.verify_capture(row["capture_manifest_path"], row["capture_manifest_sha256"])
+    assert report["valid"]
+    assert not db.table("stories").select("*").execute().data
     assert collector.get_status()["selection"]["selected_today"] == 1
 
 
-def test_drive_outage_keeps_work_queued_without_fetch(db, monkeypatch):
+def test_full_disk_keeps_work_queued_without_fetch(db, monkeypatch):
     stub_feed(monkeypatch, [{"url": "https://example.org/1", "title": "개발기"}])
-    def unavailable():
-        raise drive_store.DriveError("drive_archive_full")
+    monkeypatch.setattr(preservation, "MAX_STORE_BYTES", 0)
     async def forbidden(*_args, **_kwargs):
         pytest.fail("No new article GET while destination is unavailable")
-    monkeypatch.setattr(drive_store, "preflight", unavailable)
     monkeypatch.setattr(collector, "fetch_observation", forbidden)
     poll = asyncio.run(collector.poll_feeds(None))
     assert poll["storage_available"] is False and poll["queue_pending"] == 1
@@ -128,7 +127,7 @@ def test_verbatim_text_copy_uses_existing_evidence(db, monkeypatch):
         return {**live(url, body, []), "article_hash": checksum}
 
     async def forbidden(*_args, **_kwargs):
-        pytest.fail("Verified copies should not upload again")
+        pytest.fail("Verified copies should not be saved again")
 
     monkeypatch.setattr(collector, "fetch_observation", fetch)
     monkeypatch.setattr(preservation, "preserve_capture", forbidden)
@@ -149,22 +148,45 @@ def test_title_only_and_old_candidates_compete_with_recent_high_priority(db):
     assert {row["url"] for row in rows} == {"0", "1", "2", "3", "5"}
 
 
-def test_remote_body_uses_same_pii_gate_in_both_promotion_paths(db, monkeypatch):
-    rows = [
-        {"url": f"https://example.org/{n}", "title": "목격담", "source": "source",
-         "body_ref": ref, "hard_deleted_at": datetime.now(timezone.utc).isoformat(),
-         "volatility_score": 7, "status": "deleted", "http_code": 404}
-        for n, ref in [(1, "ref/body.txt"), (2, "ref2/body.txt"), (3, None)]
-    ]
-    for row in rows:
-        db.table("captured_posts").insert(row).execute()
-    monkeypatch.setattr(capture_bundles, "load_body", lambda row, db: "연락처 010-1234-5678 로 주세요")
-    def no_generation(*_args, **_kwargs):
-        pytest.fail("Private identifiers must be checked before generating a public story")
-    monkeypatch.setattr(promoter, "generate_from_text", no_generation)
-    candidates = promoter.find_promotable(db, 5)
-    assert {r["url"] for r in candidates} == {r["url"] for r in rows[:2]}
-    assert promoter.promote_one(db, candidates[0]) is None
-    assert asyncio.run(promoter.promote_captured_url(rows[1]["url"]))["reason"] == "blocked_pii"
-    assert all(r["promotion_status"] == "blocked_pii" for r in db.table("captured_posts")
-               .select("promotion_status").not_.is_("body_ref", "null").execute().data)
+def test_overflow_during_write_releases_claim_and_keeps_queue(db, monkeypatch):
+    url = "https://example.org/review"
+    stub_feed(monkeypatch, [{"url": url, "title": "그래픽카드 사용기"}])
+    monkeypatch.setattr(preservation, "MAX_STORE_BYTES", 1)
+
+    async def fetch(*args, **kwargs):
+        text = "그래픽카드를 직접 장착했고, 이전 모델과 비교해 한 시간 동안 평균 전력을 측정했습니다."
+        obs = live(url, text, [])
+        obs["capture"].update(raw_body=text.encode(), final_url=url, http_code=200,
+                              fetched_at=datetime.now(timezone.utc).isoformat())
+        return obs
+
+    monkeypatch.setattr(collector, "fetch_observation", fetch)
+    poll = asyncio.run(collector.poll_feeds(None))
+    assert not poll["storage_available"] and poll["queue_pending"] == 1
+    row = db.table("captured_posts").select("*").execute().data[0]
+    assert not row["captured_at"] and not row["body_text"]
+    assert not list(preservation.CAPTURE_ROOT.rglob("manifest.json"))
+
+
+@pytest.mark.parametrize("storage_available", [True, False])
+def test_recheck_preserves_legacy_reference_without_refetching_an_original(db, monkeypatch, storage_available):
+    url = "https://example.org/old"
+    original = {"body_ref": "legacy/article/body.txt", "content_hash": "first-hash",
+                "capture_manifest_path": "versions/old/manifest.json"}
+    db.table("captured_posts").insert({
+        "source": "source", "url": url, "status": "live", **original,
+    }).execute()
+
+    async def deleted(url, client, capture_text=False, capture_artifacts=False):
+        assert not capture_text and not capture_artifacts
+        return {"net": "http", "http_code": 404, "final_url": url}
+
+    monkeypatch.setattr(collector, "fetch_observation", deleted)
+    assert collector._existing_urls(db, [url]) == {url}
+    assert asyncio.run(collector._capture(db, "source", "feed", {"url": url}, None))
+    assert asyncio.run(collector.recheck_captured_batch(storage_available=storage_available)) == 1
+    row = db.table("captured_posts").select("*").execute().data[0]
+    assert row["status"] == "deleted" and row["hard_deleted_at"]
+    assert row["body_text"] is None and all(row[key] == value for key, value in original.items())
+    assert not db.table("stories").select("*").execute().data
+    assert not list(preservation.CAPTURE_ROOT.rglob("manifest.json"))
