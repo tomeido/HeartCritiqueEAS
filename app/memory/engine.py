@@ -57,7 +57,10 @@ class MemoryEngine:
 
     def ingest(self, payload: dict[str, Any]) -> dict[str, Any]:
         event = normalize_event(payload)
-        self.repository.upsert_agents(event)
+        with self.repository.writing():
+            return self._record(event)
+
+    def _record(self, event: WitnessEvent) -> dict[str, Any]:
         stored_event, created = self.repository.insert_event(event)
         if not created:
             existing = self.repository.get_memory_for_event(stored_event["id"])
@@ -69,8 +72,9 @@ class MemoryEngine:
                 "reason": "This event was already observed.",
             }
 
+        self.repository.upsert_agents(event)
         participant_ids = [actor.id for actor in event.actors]
-        prior = self.repository.count_prior_participant_memories(participant_ids)
+        prior = self.repository.count_prior_participant_memories(participant_ids, event.visibility)
         scores = score_event(event, prior)
         if scores.significance < self.threshold:
             return {
@@ -107,7 +111,7 @@ class MemoryEngine:
         )
         stored_memory = self.repository.insert_memory(memory)
 
-        previous = self.repository.find_latest_link_candidate(participant_ids, memory.id)
+        previous = self.repository.find_latest_link_candidate(participant_ids, memory.id, event.visibility)
         if previous:
             relationship = "evolved_into" if event.type in {"collaboration", "creation", "milestone"} else "followed_by"
             self.repository.add_memory_link(previous["id"], memory.id, relationship)

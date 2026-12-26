@@ -9,17 +9,21 @@ import importlib
 import os
 import socket
 import sys
+import tempfile
 import types
 from pathlib import Path
 
 # 수집 중 main.py도 import되므로 fixture 실행보다 먼저 격리한다.
 # setdefault는 개발자의 DB/인증 설정을 남기므로 테스트용 값으로 덮어쓴다.
 # NATIVE_TEXT_ENABLED와 LOCAL_DB_ENGINE은 명시적 백엔드 검증을 위해 보존한다.
+_capture_directory = tempfile.TemporaryDirectory(prefix="hc-pytest-")
 os.environ.update({
     "PYTHON_DOTENV_DISABLED": "1",
     "DB_BACKEND": "local",
     "LOCAL_DB_PATH": ":memory:",
     "WITNESS_DB_PATH": ":memory:",
+    "CAPTURE_ROOT": _capture_directory.name,
+    "PUBLIC_BASE_URL": "",
     "GUEST_TOKEN_SECRET": "unit-test-guest-secret",
     "SUPABASE_URL": "http://test",
     "SUPABASE_SERVICE_ROLE_KEY": "test",

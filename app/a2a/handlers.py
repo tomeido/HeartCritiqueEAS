@@ -5,12 +5,15 @@ from __future__ import annotations
 import re
 from datetime import date
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
+
+from pydantic import ValidationError
 
 from app.chronicle.narrator import daily_chronicle
 from app.db.repository import WitnessRepository, get_repository
 from app.memory.engine import MemoryEngine
 from app.memory.retrieval import recall_agent
+from app.public_archive import SearchInput, fetch_public, search_public
 
 
 TERMINAL_STATES = {
@@ -42,18 +45,25 @@ def _part_content(message: dict[str, Any]) -> tuple[str, dict[str, Any] | None]:
         values = [key for key in ("text", "raw", "url", "data") if key in part]
         if len(values) != 1:
             raise A2AError(-32602, "Each message part must contain exactly one content field")
-        if "text" in part:
-            texts.append(str(part["text"]))
-        elif "data" in part and isinstance(part["data"], dict):
+        if isinstance(part.get("text"), str):
+            texts.append(part["text"])
+        elif isinstance(part.get("data"), dict) and structured is None:
             structured = part["data"]
+        else:
+            raise A2AError(-32602, "Use text and at most one structured data object.")
     return "\n".join(texts).strip(), structured
 
 
 def _intent(text: str, data: dict[str, Any] | None) -> str:
     if data and data.get("intent"):
         intent = str(data["intent"]).upper()
-        if intent in {"REMEMBER", "RECALL", "CHRONICLE", "INTRODUCE", "OBSERVE"}:
+        if intent in {"SEARCH", "FETCH", "REMEMBER", "RECALL", "CHRONICLE", "INTRODUCE", "OBSERVE"}:
             return intent
+        raise A2AError(-32602, "Unknown intent. See the Agent Card for supported skills.")
+    if re.match(r"^(?:search|검색)(?:\s|$)", text, re.IGNORECASE):
+        return "SEARCH"
+    if re.match(r"^(?:fetch|읽기)(?:\s|$)", text, re.IGNORECASE):
+        return "FETCH"
     lowered = text.lower()
     if any(
         phrase in lowered
@@ -128,9 +138,29 @@ def _agent_message(context_id: str, text: str, data: dict[str, Any] | None = Non
     }
 
 
+def _has_nonpublic_event(task: dict[str, Any]) -> bool:
+    # 입력 요청을 보완한 뒤 검증이 실패하면 task.input과 result 모두에 이벤트가 없을 수 있다.
+    # 중간 응답 및 구버전 저장 이력까지 검사해 원문이 GetTask로 전달되지 않도록 한다.
+    for item in (task.get("input"), task.get("result")):
+        event = (item or {}).get("event")
+        if isinstance(event, dict) and event.get("visibility", "public") != "public":
+            return True
+    for message in task.get("history") or []:
+        for part in message.get("parts") or []:
+            data = part.get("data")
+            if isinstance(data, dict):
+                event = data.get("event", data)
+                if isinstance(event, dict) and event.get("visibility", "public") != "public":
+                    return True
+    return False
+
+
 def _wire_task(task: dict[str, Any], history_length: int | None = None) -> dict[str, Any]:
     status = dict(task["status"])
     history = list(task.get("history") or [])
+    # GetTask와 중복 messageId 응답은 공개 경로다. 비공개 입력, 결과와 이력을 재전송하지 않는다.
+    if _has_nonpublic_event(task):
+        return {"id": task["id"], "contextId": task["contextId"], "status": status}
     if status["state"] in {"TASK_STATE_INPUT_REQUIRED", "TASK_STATE_AUTH_REQUIRED"}:
         agent_messages = [item for item in history if item.get("role") == "ROLE_AGENT"]
         if agent_messages:
@@ -147,9 +177,39 @@ def _wire_task(task: dict[str, Any], history_length: int | None = None) -> dict[
 
 
 class A2AHandlers:
-    def __init__(self, repository: WitnessRepository | None = None):
-        self.repository = repository or get_repository()
-        self.engine = MemoryEngine(self.repository)
+    def __init__(self, repository: WitnessRepository | None = None, *, origin: str = ""):
+        self._repository = repository
+        self.origin = origin
+
+    @property
+    def repository(self) -> WitnessRepository:
+        # 공개 글 조회는 별도의 기억 DB를 열거나 기록하지 않는다.
+        return self._repository or get_repository()
+
+    def _read_archive(self, intent: str, context_id: str, text: str, data: dict | None) -> dict:
+        term = re.sub(r"^\S+\s*", "", text, count=1)
+        if intent == "SEARCH":
+            values = {key: val for key, val in data.items() if key != "intent"} if data else {"query": term}
+            try:
+                args = SearchInput.model_validate(values)
+            except ValidationError as exc:
+                raise A2AError(-32602, "Use query, view, sort, limit (1-20) and offset (>=0).") from exc
+            page = search_public(self.origin, args)
+            lines = [f"공개 기록 {page.total}건 중 {len(page.results)}건을 표시합니다."]
+            lines.extend(f"- {hit.title} · {hit.url}" for hit in page.results)
+            return {"message": _agent_message(context_id, "\n".join(lines), page.model_dump())}
+
+        if data and set(data) != {"intent", "id"}:
+            raise A2AError(-32602, "FETCH requires exactly intent and id.")
+        try:
+            sid = UUID(str(data.get("id") if data else term))
+        except ValueError as exc:
+            raise A2AError(-32602, "Use the UUID id returned by SEARCH.") from exc
+        doc = fetch_public(self.origin, sid)
+        if doc is None:
+            return {"message": _agent_message(context_id, "해당 공개 기록을 찾지 못했습니다.", {"found": False})}
+        reply = f"{doc.title}\n{doc.url}\n참고 출처 {len(doc.metadata.sources)}개"
+        return {"message": _agent_message(context_id, reply, doc.model_dump())}
 
     def send_message(self, params: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(params, dict) or not isinstance(params.get("message"), dict):
@@ -167,14 +227,20 @@ class A2AHandlers:
         context_id = str(message.get("contextId") or f"ctx_{uuid4().hex}")
         task_id = message.get("taskId")
 
+        if intent in {"SEARCH", "FETCH"}:
+            if task_id:
+                raise A2AError(-32602, "Send an archive query without a taskId.")
+            return self._read_archive(intent, context_id, text, data)
         if task_id:
-            return self._continue_task(str(task_id), message, params, data)
+            with self.repository.writing():
+                return self._continue_task(str(task_id), message, params, data)
 
         if intent in {"REMEMBER", "OBSERVE"}:
-            duplicate = self.repository.get_task_by_message_id(message_id)
-            if duplicate:
-                return {"task": _wire_task(duplicate)}
-            return {"task": self._remember_task(message, params, data, context_id, intent)}
+            with self.repository.writing():
+                duplicate = self.repository.get_task_by_message_id(message_id)
+                if duplicate:
+                    return {"task": _wire_task(duplicate)}
+                return {"task": self._remember_task(message, params, data, context_id, intent)}
 
         if intent == "CHRONICLE":
             requested_day = None
@@ -279,7 +345,7 @@ class A2AHandlers:
         self, task_id: str, event: dict[str, Any], history: list[dict[str, Any]]
     ) -> dict[str, Any]:
         try:
-            result = self.engine.ingest(event)
+            result = MemoryEngine(self.repository).ingest(event)
             artifact = {
                 "artifactId": f"artifact_{uuid4().hex}",
                 "name": "memory-evaluation",

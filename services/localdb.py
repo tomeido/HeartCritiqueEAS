@@ -13,7 +13,7 @@ supabase-py 의 fluent 쿼리 인터페이스 중 이 코드베이스가 실제�
           .insert(row|rows) / .update(d) / .upsert(row|rows, on_conflict=, ignore_duplicates=)
           .delete()
           .eq/.neq/.gt/.gte/.lt/.lte/.like/.ilike/.is_/.in_/.or_/.not_(프로퍼티)
-          .order(col, desc=, nullsfirst=).limit(n).execute() → .data / .count
+          .order(col, desc=, nullsfirst=).limit(n) 또는 .range(start, end).execute() → .data / .count
   rpc("delete_orphan_pending_stories", {...}).execute()
   auth.get_user(token)  (로컬 게스트 토큰 검증 — services/localauth.py)
 
@@ -34,7 +34,6 @@ PostgREST 와 의미를 맞춘 부분:
 import json
 import logging
 import os
-import re
 import sqlite3
 import threading
 import uuid
@@ -440,6 +439,7 @@ class _LocalQuery:
         self._wheres: list[tuple[str, list]] = []
         self._orders: list[str] = []
         self._limit: int | None = None
+        self._offset = 0
         self._negate = False
 
     # ── 값/컬럼 변환 ────────────────────────────────────────────────────────
@@ -547,6 +547,13 @@ class _LocalQuery:
         return self._add(f'"{col}" {_OPS[op]} ?', [self._cv(col, v)])
 
     def eq(self, col, v):
+        # 공개 글 검색에서 쓰는 빈 임베드 두 개만 지원한다. 일치하는 출처가
+        # 여러 개인 글도 페이지·전체 건수에는 한 번만 들어가야 한다.
+        if self._t == "stories" and self._op == "select":
+            if col == "citation_checks.status" and "citation_checks!inner()" in self._cols.split(","):
+                return self._add('"id" IN (SELECT story_id FROM citation_checks WHERE status = ?)', [v])
+            if col == "votes.user_id" and "votes!inner()" in self._cols.split(","):
+                return self._add('"id" IN (SELECT story_id FROM votes WHERE user_id = ?)', [v])
         return self._cmp(col, "eq", v)
 
     def neq(self, col, v):
@@ -604,6 +611,12 @@ class _LocalQuery:
 
     def limit(self, n: int, **_ignored):
         self._limit = int(n)
+        return self
+
+    def range(self, start: int, end: int):
+        """PostgREST와 동일하게 양 끝을 모두 포함한다."""
+        self._offset = max(0, int(start))
+        self._limit = max(0, int(end) - self._offset + 1)
         return self
 
     # ── or_ 필터 문자열 파서 (PostgREST 문법 서브셋) ─────────────────────────
@@ -699,6 +712,8 @@ class _LocalQuery:
         if self._cols.strip() == "*":
             return list(_COLS[self._t].keys())
         cols = [c.strip() for c in self._cols.split(",") if c.strip()]
+        if self._t == "stories":
+            cols = [c for c in cols if c not in {"citation_checks!inner()", "votes!inner()"}]
         for c in cols:
             self._kind(c)
         return cols
@@ -753,6 +768,8 @@ class _LocalQuery:
                 sql += " ORDER BY " + ", ".join(self._orders)
             if self._limit is not None:
                 sql += f" LIMIT {self._limit}"
+                if self._offset:
+                    sql += f" OFFSET {self._offset}"
             rows = conn.execute(sql, wparams).fetchall()
             return APIResponse([self._row_out(r, cols) for r in rows], count)
 

@@ -12,11 +12,12 @@ from app.db.models import WitnessEvent
 
 def normalize_event(payload: dict[str, Any]) -> WitnessEvent:
     data = dict(payload)
-    raw_actors = data.get("actors") or []
-    data["actors"] = [
-        {"id": actor, "role": "participant"} if isinstance(actor, str) else actor
-        for actor in raw_actors
-    ]
+    raw_actors = data.get("actors")
+    if isinstance(raw_actors, list):
+        data["actors"] = [
+            {"id": actor, "role": "participant"} if isinstance(actor, str) else actor
+            for actor in raw_actors
+        ]
     if "occurred_at" in data and "timestamp" not in data:
         data["timestamp"] = data.pop("occurred_at")
     event = WitnessEvent.model_validate(data)

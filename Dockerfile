@@ -11,16 +11,13 @@ RUN pip install --no-cache-dir maturin
 COPY native/ native/
 RUN cd native && maturin build --release --out /wheels
 
-FROM python:3.12-slim
+# 체험용 이미지는 원문을 수집하지 않으므로 네이티브 빌드를 건너뛴다.
+FROM python:3.12-slim AS demo
 
 WORKDIR /app
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-
-# hc_native(abi3-py310 휠): 파이썬 버전과 무관하게 설치 가능
-COPY --from=native-builder /wheels /tmp/wheels
-RUN pip install --no-cache-dir /tmp/wheels/*.whl && rm -rf /tmp/wheels
 
 COPY routers/   routers/
 COPY services/  services/
@@ -30,6 +27,13 @@ COPY static/    static/
 COPY main.py .
 
 EXPOSE 8000
+CMD ["uvicorn", "scripts.demo:create_demo", "--factory", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
+
+FROM demo AS runtime
+# hc_native(abi3-py310 휠): 파이썬 버전과 무관하게 설치 가능
+COPY --from=native-builder /wheels /tmp/wheels
+RUN pip install --no-cache-dir /tmp/wheels/*.whl && rm -rf /tmp/wheels
+
 # --workers 1 고정: 백그라운드 루프(tracker/collector/cleanup)와 인메모리 캐시·레이트리밋이
 # 단일 프로세스를 전제로 한다. 워커를 늘리면 루프가 N배 기동되어 외부 요청
 # 폭증, 캐시 불일치가 발생한다. 수평 확장이 필요하면 루프를 별도 컨테이너로 분리할 것.

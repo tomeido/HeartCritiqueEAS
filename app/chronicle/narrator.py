@@ -20,9 +20,9 @@ def daily_chronicle(
     chosen = day or datetime.now(timezone.utc).date()
     start = datetime.combine(chosen, time.min, tzinfo=timezone.utc)
     end = start + timedelta(days=1)
-    memories = repo.list_memories(since=start.isoformat(), until=end.isoformat(), limit=500)
-    if public_only:
-        memories = [memory for memory in memories if memory["visibility"] == "public"]
+    memories = repo.list_memories(
+        since=start.isoformat(), until=end.isoformat(), limit=500, public_only=public_only
+    )
     ranked = sorted(memories, key=lambda item: item["significance"], reverse=True)
 
     if not ranked:

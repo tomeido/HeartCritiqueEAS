@@ -59,6 +59,8 @@ def test_agent_card_declares_v1_interface(client):
     assert card["supportedInterfaces"][0]["protocolVersion"] == "1.0"
     assert card["supportedInterfaces"][0]["url"].endswith("/a2a")
     assert {skill["id"] for skill in card["skills"]} == {
+        "search_stories",
+        "fetch_story",
         "remember_event",
         "recall_memory",
         "tell_chronicle",
@@ -227,3 +229,118 @@ def test_introduce_returns_agents_connected_by_shared_memory(client):
     assert message["parts"][1]["data"]["relatedAgents"] == [
         {"agentId": "bob", "sharedMemoryCount": 1}
     ]
+
+
+def test_visibility_and_participants_are_applied_before_limit(client):
+    def record(n, actor, visibility):
+        result = client.post("/api/events", json={
+            "type": "collaboration", "visibility": visibility,
+            "actors": [actor, f"colleague-{n}"], "timestamp": f"2026-02-01T01:{n:02d}:00Z",
+            "content": {"text": f"entry-{n}"},
+        })
+        assert result.status_code == 201 and result.json()["remembered"]
+
+    record(0, "alice", "public")
+    for index in range(1, 12):
+        record(index, "alice-2", "public")
+    record(12, "alice", "restricted")
+    record(13, "alice", "private")
+    assert client.get("/api/events?limit=1").json()[0]["content"]["text"] == "entry-11"
+    assert "entry-11" in client.get("/api/memories?limit=1").json()[0]["summary"]
+    [entry] = client.get("/api/memories?agent_id=alice&limit=1").json()
+    assert entry["participant_ids"] == ["alice", "colleague-0"]
+    report = client.post("/a2a", json={
+        "jsonrpc": "2.0", "id": 2, "method": "SendMessage",
+        "params": {"message": {
+            "messageId": "recall-after-many", "role": "ROLE_USER",
+            "parts": [{"data": {"intent": "RECALL", "subject": {"agentId": "alice"}}}],
+        }},
+    }).json()["result"]["message"]["parts"][1]["data"]
+    assert report["memoryCount"] == 1 and report["memories"][0]["id"] == entry["id"]
+
+
+@pytest.mark.parametrize("visibility", ["private", "restricted"])
+def test_no_private_task_data_on_get_or_message_replay(client, visibility):
+    request = remember_request("private-task")
+    event = request["params"]["message"]["parts"][0]["data"]["event"]
+    event.update(visibility=visibility, content={"text": "do-not-replay"})
+    first = client.post("/a2a", json=request)
+    task = first.json()["result"]["task"]
+    assert task["status"]["state"] == "TASK_STATE_COMPLETED"
+    fetched = client.post("/a2a", json={
+        "jsonrpc": "2.0", "id": 2, "method": "GetTask", "params": {"id": task["id"]},
+    })
+    replay = client.post("/a2a", json=request)
+    for response in (first, fetched, replay):
+        assert response.status_code == 200
+        assert "do-not-replay" not in response.text
+        assert "artifacts" not in response.text and "history" not in response.text
+
+
+def test_invalid_events_and_duplicate_ids_have_actionable_errors(client):
+    assert client.post("/api/events", json={"actors": "alice"}).status_code == 422
+    assert client.post("/api/events", json={"id": "event-1", "actors": ["alice"]}).status_code == 201
+    conflict = client.post("/api/events", json={"id": "event-1", "actors": ["bob"]})
+    assert conflict.status_code == 409
+
+
+def test_failed_continuation_does_not_replay_private_history(client):
+    initial = remember_request("need-details")
+    initial["params"]["message"]["parts"] = [{"text": "Remember this."}]
+    task = client.post("/a2a", json=initial).json()["result"]["task"]
+    follow = remember_request("bad-private-input")
+    message = follow["params"]["message"]
+    message["taskId"] = task["id"]
+    message["parts"][0]["data"]["event"].update(
+        visibility="private", actors="invalid", content={"text": "not-for-history"},
+    )
+    assert client.post("/a2a", json=follow).status_code == 400
+    result = client.post("/a2a", json={
+        "jsonrpc": "2.0", "id": 123, "method": "GetTask", "params": {"id": task["id"]},
+    })
+    assert result.json()["result"]["status"]["state"] == "TASK_STATE_FAILED"
+    assert "history" not in result.text and "not-for-history" not in result.text
+
+
+def test_public_scores_are_independent_of_hidden_interactions(client):
+    shared = {"type": "collaboration", "actors": ["alice", "bob"]}
+    for visibility in ("private", "restricted", "public"):
+        recorded = client.post("/api/events", json={**shared, "visibility": visibility})
+        result = recorded.json()
+        assert result["remembered"] and result["scores"]["novelty"] == 1
+    [visible] = client.get("/api/memories").json()
+    assert visible["visibility"] == "public"
+    assert get_repository().count_prior_participant_memories(["bob", "alice"], "public") == 1
+
+
+def test_simultaneous_retries_create_one_event_and_task(client):
+    from concurrent.futures import ThreadPoolExecutor
+
+    message = remember_request("concurrent")
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        tasks = list(pool.map(lambda _: client.post("/a2a", json=message), range(8)))
+    assert all(item.status_code == 200 for item in tasks)
+    assert len({item.json()["result"]["task"]["id"] for item in tasks}) == 1
+    assert len(client.get("/api/events").json()) == len(client.get("/api/memories").json()) == 1
+
+
+def test_concurrent_first_requests_share_one_memory_store(monkeypatch):
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+
+    get_repository.cache_clear()
+    monkeypatch.setenv("WITNESS_DB_PATH", ":memory:")
+    barrier = threading.Barrier(6)
+
+    def first_request(_):
+        barrier.wait(timeout=5)
+        return get_repository()
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        stores = set(pool.map(first_request, range(6)))
+    try:
+        assert len(stores) == 1
+    finally:
+        for store in stores:
+            store.close()
+        get_repository.cache_clear()

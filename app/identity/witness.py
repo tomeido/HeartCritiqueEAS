@@ -1,7 +1,7 @@
 """Stable public identity for TheWitness."""
 
 NAME = "TheWitness"
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 TAGLINE = "TheWitness watches the village, remembers what matters, and tells its history."
 
 PRINCIPLES = (

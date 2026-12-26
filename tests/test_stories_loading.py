@@ -9,6 +9,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 import routers.stories as stories
+import services.story_reader as story_reader
 import services.threshold as threshold
 import services.tracker as tracker
 from services.localdb import LocalClient
@@ -54,9 +55,9 @@ def api(monkeypatch):
     db = RecordingDB()
     monkeypatch.setattr(stories, "get_db", lambda: db)
     monkeypatch.setattr(tracker, "get_db", lambda: db)
-    monkeypatch.setattr(stories, "get_wayback_map", lambda _: {})
-    monkeypatch.setattr(stories, "_capture_cols_ok", None)
-    monkeypatch.setattr(stories, "_value_col_ok", None)
+    monkeypatch.setattr(story_reader, "get_wayback_map", lambda _: {})
+    monkeypatch.setattr(story_reader, "_capture_cols_ok", None)
+    monkeypatch.setattr(story_reader, "_value_col_ok", None)
     monkeypatch.setattr(threshold, "DYNAMIC_THRESHOLD_ENABLED", False)
     app = FastAPI()
     app.include_router(stories.router)
@@ -237,7 +238,10 @@ def test_story_generation_is_unavailable_and_existing_stories_remain_readable():
         assert client.post("/api/story").status_code == 404
         assert client.post("/api/admin/promote").status_code == 404
         assert client.post("/", json={"method": "message/send"}).status_code == 405
-        assert client.get("/.well-known/agent-card.json").status_code == 404
+        card = client.get("/.well-known/agent-card.json").json()
+        assert card == client.get("/.well-known/agent.json").json()
+        assert card["name"] == "TheWitness"
+        assert "generate_story" not in {skill["id"] for skill in card["skills"]}
         assert client.get("/api/stories").status_code == 200
         assert "llm_provider" not in client.get("/api/config").json()
         assert "storage" not in client.get("/api/sources").json()

@@ -7,6 +7,7 @@ from datetime import date
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import ValidationError
 
@@ -15,6 +16,7 @@ from app.a2a.handlers import A2AError, A2AHandlers
 from app.chronicle.narrator import daily_chronicle
 from app.db.repository import get_repository
 from app.memory.engine import MemoryEngine
+from services.public_urls import public_origin
 
 router = APIRouter()
 
@@ -31,12 +33,6 @@ METHODS = {
 }
 
 
-def _public_origin(request: Request) -> str:
-    host = request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc
-    proto = request.headers.get("x-forwarded-proto") or request.url.scheme
-    return f"{proto}://{host}"
-
-
 def _error(rpc_id: Any, exc: A2AError) -> dict[str, Any]:
     error: dict[str, Any] = {"code": exc.code, "message": exc.message}
     if exc.reason:
@@ -51,7 +47,7 @@ def _error(rpc_id: Any, exc: A2AError) -> dict[str, Any]:
     return {"jsonrpc": "2.0", "id": rpc_id, "error": error}
 
 
-def _dispatch(body: dict[str, Any]) -> tuple[dict[str, Any], bool]:
+def _dispatch(body: dict[str, Any], origin: str) -> tuple[dict[str, Any], bool]:
     rpc_id = body.get("id")
     if body.get("jsonrpc") != "2.0" or "id" not in body or not isinstance(body.get("method"), str):
         raise A2AError(-32600, "Request payload validation error")
@@ -59,19 +55,24 @@ def _dispatch(body: dict[str, Any]) -> tuple[dict[str, Any], bool]:
     if not operation:
         raise A2AError(-32601, "Method not found")
     params = body.get("params") or {}
-    handlers = A2AHandlers()
+    handlers = A2AHandlers(origin=origin)
     if operation in {"send", "stream"}:
         result = handlers.send_message(params)
     elif operation == "get":
         result = handlers.get_task(params)
     else:
-        result = handlers.cancel_task(params)
+        with handlers.repository.writing():
+            result = handlers.cancel_task(params)
     return {"jsonrpc": "2.0", "id": rpc_id, "result": result}, operation == "stream"
 
 
-@router.get("/.well-known/agent.json")
+@router.get("/.well-known/agent-card.json")
+@router.get("/.well-known/agent.json", include_in_schema=False)
 async def witness_agent_card(request: Request):
-    return build_agent_card(f"{_public_origin(request)}/a2a")
+    return JSONResponse(
+        build_agent_card(f"{public_origin(request)}/a2a"),
+        headers={"Cache-Control": "public, max-age=300"},
+    )
 
 
 @router.post("/a2a")
@@ -89,12 +90,12 @@ async def witness_jsonrpc(request: Request):
             status_code=400,
         )
     try:
-        response, streaming = _dispatch(body)
+        response, streaming = await run_in_threadpool(_dispatch, body, public_origin(request))
     except A2AError as exc:
         return JSONResponse(_error(body.get("id"), exc), status_code=400)
-    except (ValidationError, ValueError) as exc:
+    except (ValidationError, ValueError, TypeError):
         return JSONResponse(
-            {"jsonrpc": "2.0", "id": body.get("id"), "error": {"code": -32602, "message": str(exc)}},
+            {"jsonrpc": "2.0", "id": body.get("id"), "error": {"code": -32602, "message": "Invalid parameters"}},
             status_code=400,
         )
     except Exception:
@@ -110,26 +111,27 @@ async def witness_jsonrpc(request: Request):
 
 
 @router.post("/api/events", status_code=201)
-async def ingest_event(payload: dict[str, Any]):
+def ingest_event(payload: dict[str, Any]):
     try:
         return MemoryEngine().ingest(payload)
     except ValidationError as exc:
-        raise HTTPException(status_code=422, detail=exc.errors()) from exc
+        raise HTTPException(status_code=422, detail=exc.errors(include_input=False)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail="Event id already in use") from exc
 
 
 @router.get("/api/events")
-async def list_events(limit: int = 100):
-    return [event for event in get_repository().list_events(limit) if event["visibility"] == "public"]
+def list_events(limit: int = 100):
+    return get_repository().list_events(limit, public_only=True)
 
 
 @router.get("/api/memories")
-async def list_memories(agent_id: str | None = None, limit: int = 100):
-    memories = get_repository().list_memories(participant_id=agent_id, limit=limit)
-    return [memory for memory in memories if memory["visibility"] == "public"]
+def list_memories(agent_id: str | None = None, limit: int = 100):
+    return get_repository().list_memories(participant_id=agent_id, limit=limit, public_only=True)
 
 
 @router.get("/api/memories/{memory_id}")
-async def get_memory(memory_id: str):
+def get_memory(memory_id: str):
     memory = get_repository().get_memory(memory_id)
     if not memory or memory["visibility"] != "public":
         raise HTTPException(status_code=404, detail="Memory not found")
@@ -138,5 +140,5 @@ async def get_memory(memory_id: str):
 
 @router.get("/api/chronicle")
 @router.get("/api/chronicle/today")
-async def get_chronicle(day: date | None = None):
+def get_chronicle(day: date | None = None):
     return daily_chronicle(day, public_only=True)

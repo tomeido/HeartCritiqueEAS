@@ -3,24 +3,38 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Heart &amp; Critique — 시간의 문지기</title>
+<title>Heart &amp; Critique — 한국 커뮤니티 기록과 출처</title>
 <meta name="description" content="이야기의 출처를 확인하고 투표로 보존할 기록을 선택하세요."/>
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="alternate" type="application/json" title="TheWitness" href="/.well-known/agent-card.json">
+<link rel="help" type="text/plain" href="/llms.txt">
+<link rel="alternate" type="text/html" title="가벼운 읽기 화면" href="/read">
+<link rel="service-desc" type="application/json" title="공개 글 조회용 OpenAPI" href="/openapi-public.json">
+<noscript><style>
+  .header-right, .header-nav, .wrap > details, #list-card, #scroll-top-btn {display:none!important}
+  .simple-reader {margin:2rem auto;line-height:1.8}
+  .simple-reader a {text-decoration:underline;text-underline-offset:.25em}
+  .simple-reader form {display:flex;gap:8px}
+  .simple-reader input {flex:1;min-width:0;padding:.65rem;font:inherit;color:inherit;
+                        background:var(--bg-card-2);border:1px solid var(--border-strong);border-radius:8px}
+</style></noscript>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 40'%3E%3Cpath fill='%239d3829' d='M1 2h34v36L18 30 1 38z'/%3E%3Cpath fill='white' d='M18 24C15 21 8 17 8 12a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3c0 5-7 9-10 12Z'/%3E%3C/svg%3E">
 <meta property="og:type" content="website"/>
 <meta property="og:site_name" content="Heart &amp; Critique"/>
-<meta property="og:title" content="Heart &amp; Critique — 시간의 문지기"/>
+<meta property="og:title" content="Heart &amp; Critique — 한국 커뮤니티 기록과 출처"/>
 <meta property="og:description" content="이야기의 출처를 확인하고 투표로 보존할 기록을 선택하세요."/>
 <meta name="twitter:card" content="summary"/>
-<link rel="alternate" type="application/atom+xml" title="Heart & Critique — 모든 이야기" href="/feed/all.xml"/>
-<link rel="alternate" type="application/atom+xml" title="Heart & Critique — 박제된 이야기" href="/feed/archived.xml"/>
-<link rel="alternate" type="application/atom+xml" title="Heart & Critique — 언론 격차 큰 이야기" href="/feed/extreme.xml"/>
-<link rel="alternate" type="application/atom+xml" title="Heart & Critique — 사라진 출처" href="/feed/deleted.xml"/>
+<link rel="alternate" type="application/atom+xml" title="Heart &amp; Critique — 모든 이야기" href="/feed/all.xml"/>
+<link rel="alternate" type="application/atom+xml" title="Heart &amp; Critique — 보존된 이야기" href="/feed/archived.xml"/>
+<link rel="alternate" type="application/atom+xml" title="Heart &amp; Critique — 언론 격차 큰 이야기" href="/feed/extreme.xml"/>
+<link rel="alternate" type="application/atom+xml" title="Heart &amp; Critique — 삭제 신호" href="/feed/deleted.xml"/>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;600;700;900&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 /* ── 변수 ─────────────────────────────────────────────────────────────────── */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
 
   /* ── 폰트 ── */
   --font-serif: "Noto Serif KR", "Apple SD Gothic Neo", "Nanum Myeongjo", "Batang", serif;
@@ -28,7 +42,7 @@
   --font-mono:  ui-monospace, SFMono-Regular, Consolas, monospace;
 
   /* ── 종이/표면 (따뜻한 크림 페이퍼 + 잉크) ── */
-  --bg: #f6f3ec;                       /* warm cream paper */
+  --bg: #fbf9f4;                       /* warm cream paper */
   --bg-2: #efe9dd;                     /* 한 톤 깊은 종이 */
   --bg-card: rgba(255,253,248,.84);    /* 반투명 종이 카드 */
   --bg-card-2: rgba(255,254,250,.97);  /* 불투명 종이 카드 */
@@ -42,7 +56,7 @@
   --muted: #5a534a;                   /* AA 대비 확보(라이트) */
 
   /* ── 브랜드 액센트(기존 이름 유지: 따뜻한 테라코타↔앰버) ── */
-  --accent-1: #b54a2e;                 /* 테라코타-잉크 */
+  --accent-1: #9d3829;                 /* 테라코타-잉크 */
   --accent-2: #c2761b;                 /* 허니-앰버 */
 
   /* ── 듀얼톤 A · 미담(KINDNESS): 허니/로즈/종이 ── */
@@ -59,15 +73,11 @@
   --critique-border: #e3b3ab;
   --critique-wash: rgba(179,38,30,.07);
 
-  /* ── SEALED · 박제(밀랍 봉인 + 봉랍판 + 금박) ── */
+  /* ── 보존본과 서명 검증 ── */
   --seal-wax: #9a2b25;                 /* 밀랍 적 */
-  --seal-wax-hi: #c44536;              /* 밀랍 하이라이트 */
-  --seal-wax-2: #7c1d1a;               /* 밀랍 음영 */
+
   --seal-gold: #c9a24a;                /* 봉인 금박 테두리 */
-  --seal-bg: #2a2018;                  /* 봉인 히어로 배경(짙은 봉랍판) */
-  --seal-bg-2: #3a2c20;
-  --seal-fg: #f3e7d3;                  /* 봉인 위 양피지 텍스트 */
-  --seal-fg-muted: rgba(243,231,211,.62);
+
   --seal-border: rgba(201,162,74,.55); /* 금박 보더 */
   /* 기존 archive-* 별칭(JS·CSS 호환). 검증패널/투표완료 버튼용 옅은 양피지 셋 */
   --archive-bg: #ece2cb; --archive-fg: #6b4f1d; --archive-border: #cdb277;
@@ -84,14 +94,13 @@
   --shadow-md: 0 6px 22px rgba(43,38,33,.10);
   --shadow-lg: 0 18px 50px rgba(43,38,33,.16);
   --shadow-feature: 0 2px 0 var(--bg-2), 0 14px 40px rgba(43,38,33,.13);
-  --shadow-seal: 0 10px 36px rgba(124,29,26,.28);
 
   /* ── 타입 스케일(기존 이름 유지 + 피처/디스플레이 신규) ── */
-  --fs-2xs: 10px; --fs-xs: 11px; --fs-sm: 12px; --fs-base: 14px;
+  --fs-2xs: 12px; --fs-xs: 12px; --fs-sm: 13px; --fs-base: 14px;
   --fs-md: 15px;  --fs-lg: 18px; --fs-xl: 30px; --fs-num: 26px;
   --fs-feature: 24px;   /* 피처 카드 리드 */
   --fs-display: 35px;   /* 브랜드 워드마크 */
-  --fs-eyebrow: 11px;   /* 말머리/키커 */
+  --fs-eyebrow: 12px;   /* 말머리/키커 */
 
   /* ── 여백 스케일 ── */
   --sp-1: 4px; --sp-2: 8px;  --sp-3: 12px; --sp-4: 16px;
@@ -108,7 +117,8 @@
 @media (prefers-color-scheme: dark) {
   :root:not(.light-theme) {
     /* 다크 = 야간 봉랍판/잉크 보관고 */
-    --bg: #14110d;
+    color-scheme: dark;
+  --bg: #14110d;
     --bg-2: #1b1712;
     --bg-card: rgba(30,26,21,.80);
     --bg-card-2: rgba(38,33,27,.97);
@@ -119,9 +129,9 @@
     --text: #ece6d8;
     --ink: #f4efe2;
     --text-soft: #d8cdba;
-    --muted: rgba(236,230,216,.58);
+    --muted: #bdb3a3;
 
-    --accent-1: #d9745c;
+    --accent-1: #ee967e;
     --accent-2: #e3a857;
 
     --kindness-bg: #3d2a08; --kindness-fg: #f0cf86;
@@ -132,10 +142,9 @@
     --critique-accent: #e0635c; --critique-rule: #b5453a;
     --critique-border: #6e2620; --critique-wash: rgba(224,99,92,.10);
 
-    --seal-wax: #b8362e; --seal-wax-hi: #d65a48; --seal-wax-2: #8c241f;
+    --seal-wax: #b8362e;
     --seal-gold: #d8b865;
-    --seal-bg: #1d150f; --seal-bg-2: #2a1f16;
-    --seal-fg: #f3e7d3; --seal-fg-muted: rgba(243,231,211,.60);
+
     --seal-border: rgba(216,184,101,.50);
     --archive-bg: #2c2517; --archive-fg: #d8c08a; --archive-border: #5a4a28;
 
@@ -148,12 +157,13 @@
     --shadow-md: 0 6px 22px rgba(0,0,0,.5);
     --shadow-lg: 0 18px 50px rgba(0,0,0,.6);
     --shadow-feature: 0 2px 0 var(--bg-2), 0 14px 40px rgba(0,0,0,.5);
-    --shadow-seal: 0 10px 40px rgba(0,0,0,.7);
+
   }
 }
 
 :root.dark-theme {
   /* 다크 = 야간 봉랍판/잉크 보관고 */
+  color-scheme: dark;
   --bg: #14110d;
   --bg-2: #1b1712;
   --bg-card: rgba(30,26,21,.80);
@@ -165,9 +175,9 @@
   --text: #ece6d8;
   --ink: #f4efe2;
   --text-soft: #d8cdba;
-  --muted: rgba(236,230,216,.58);
+  --muted: #bdb3a3;
 
-  --accent-1: #d9745c;
+  --accent-1: #ee967e;
   --accent-2: #e3a857;
 
   --kindness-bg: #3d2a08; --kindness-fg: #f0cf86;
@@ -178,10 +188,9 @@
   --critique-accent: #e0635c; --critique-rule: #b5453a;
   --critique-border: #6e2620; --critique-wash: rgba(224,99,92,.10);
 
-  --seal-wax: #b8362e; --seal-wax-hi: #d65a48; --seal-wax-2: #8c241f;
+  --seal-wax: #b8362e;
   --seal-gold: #d8b865;
-  --seal-bg: #1d150f; --seal-bg-2: #2a1f16;
-  --seal-fg: #f3e7d3; --seal-fg-muted: rgba(243,231,211,.60);
+
   --seal-border: rgba(216,184,101,.50);
   --archive-bg: #2c2517; --archive-fg: #d8c08a; --archive-border: #5a4a28;
 
@@ -194,271 +203,215 @@
   --shadow-md: 0 6px 22px rgba(0,0,0,.5);
   --shadow-lg: 0 18px 50px rgba(0,0,0,.6);
   --shadow-feature: 0 2px 0 var(--bg-2), 0 14px 40px rgba(0,0,0,.5);
-  --shadow-seal: 0 10px 40px rgba(0,0,0,.7);
+
 }
 
-/* ── 기본 ─────────────────────────────────────────────────────────────────── */
+/* ── 기본과 제호 ───────────────────────────────────────────────────────────── */
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
+html { scroll-behavior: smooth; scroll-padding-top: 12px; }
 body {
-  margin: 0; min-height: 100vh;
-  font: 400 15px/1.7 var(--font-sans);
-  color: var(--text);
-  background:
-    radial-gradient(1100px 520px at 10% -8%, var(--kindness-wash) 0%, transparent 58%),
-    radial-gradient(1000px 500px at 92% 4%, var(--critique-wash) 0%, transparent 55%),
-    repeating-linear-gradient(0deg, rgba(43,38,33,.012) 0 1px, transparent 1px 3px), /* 미세 종이결 */
-    var(--bg);
-  background-attachment: fixed;
-  -webkit-font-smoothing: antialiased;
+  margin: 0; min-height: 100vh; color: var(--text); background: var(--bg);
+  font: 400 15px/1.7 var(--font-sans); -webkit-font-smoothing: antialiased;
+  overflow-wrap: anywhere;
 }
-@media (prefers-color-scheme: dark) {
-  body {
-    background:
-      radial-gradient(1100px 520px at 10% -8%, var(--kindness-wash) 0%, transparent 58%),
-      radial-gradient(1000px 500px at 92% 4%, var(--critique-wash) 0%, transparent 55%),
-      var(--bg);
-  }
-}
-.wrap { max-width: 760px; margin: 0 auto; padding: 40px 20px 110px; }
-
-/* ── Header / 마스트헤드 ──────────────────────────────────────────────────── */
-.header {
-  display: flex; align-items: flex-end; justify-content: space-between;
-  gap: 16px; flex-wrap: wrap;
-  margin-bottom: var(--sp-6); padding-bottom: var(--sp-5);
-  border-bottom: 2px solid var(--ink);   /* 신문 마스트헤드 괘선 */
-}
-.brand .kicker {                          /* 아카이브 정체성 키커 */
-  font-family: var(--font-mono);
-  font-size: var(--fs-2xs); letter-spacing: .22em; text-transform: uppercase;
-  color: var(--seal-wax); font-weight: 700; margin: 0 0 6px;
-  display: flex; align-items: center; gap: 8px;
-}
-.brand .kicker::before { content:''; width:18px; height:2px; background:var(--seal-wax); display:inline-block; }
-.brand h1 {
-  font-family: var(--font-serif); font-weight: 900;
-  font-size: var(--fs-display); line-height: 1.05; letter-spacing: -.02em;
-  margin: 0; color: var(--ink);
-  background: none;                       /* 기존 그라데 클립 무력화 */
-  -webkit-text-fill-color: currentColor;
-}
-.brand .tagline {
-  font-family: var(--font-sans);
-  font-size: var(--fs-sm); line-height: 1.45; color: var(--muted);
-  margin: 8px 0 0; max-width: 42ch;
-}
-.header-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; flex-wrap: wrap; }
-.auth-area { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
-/* 테마 토글 */
-.theme-btn {
-  background: transparent; color: var(--text);
-  width: 31px; height: 31px; font-size: var(--fs-md);
-  border-radius: var(--r-full); border: 1px solid var(--border-strong);
-  cursor: pointer;
-  display: inline-flex; align-items: center; justify-content: center;
-  transition: background var(--t-base), border-color var(--t-base);
-  user-select: none;
-  flex-shrink: 0;
-}
-.theme-btn:hover { background: var(--bg-card-2); }
-/* 알림 벨 */
-.bell-btn {
-  background: transparent; color: var(--text);
-  padding: 7px 12px; font-size: var(--fs-md);
-  border-radius: var(--r-full); border: 1px solid var(--border-strong);
-  cursor: pointer; position: relative;
-  display: inline-flex; align-items: center; gap: 5px;
-  transition: background var(--t-base), border-color var(--t-base);
-}
-.bell-btn:hover { background: var(--bg-card-2); }
-.bell-btn.has-new { border-color: var(--seal-wax); background: rgba(154,43,37,.07); animation: bellShake 1.5s ease-in-out; }
-@keyframes bellShake {
-  0%, 100% { transform: rotate(0); }
-  10%, 30% { transform: rotate(-8deg); }
-  20%, 40% { transform: rotate(8deg); }
-  50% { transform: rotate(0); }
-}
-.bell-count {
-  display: none; background: var(--seal-wax); color: #fff;
-  font-family: var(--font-mono); font-size: var(--fs-2xs); font-weight: 700;
-  border-radius: var(--r-full); padding: 1px 7px; min-width: 18px; text-align: center;
-}
+::selection { color: var(--ink); background: var(--kindness-bg); }
+[hidden] { display: none !important; }
+button, input, select { font: inherit; color: inherit; }
+input { caret-color: var(--accent-1); }
+button { cursor: pointer; background: var(--text); color: var(--bg); border: 0; padding: 10px 16px;
+  line-height: 1.4; font-weight: 600; border-radius: var(--r-md);
+  transition: background .16s, color .16s, border-color .16s; }
+button:active:not(:disabled) { transform: translateY(1px); }
+button:disabled { opacity: .58; cursor: not-allowed; }
+a { text-underline-offset: .2em; }
+button, a, summary { touch-action: manipulation; }
+:focus-visible { outline: 2px solid var(--accent-1); outline-offset: 3px; }
+.svg-set { position: absolute; width: 0; height: 0; overflow: hidden; }
+.ico { width: 18px; height: 18px; flex: none; stroke: currentColor; stroke-width: 1.75;
+  stroke-linecap: round; stroke-linejoin: round; fill: none; vertical-align: middle; }
+.wrap { max-width: 932px; margin: 0 auto; padding: 36px 32px 96px; }
+.header { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center;
+  column-gap: 14px; row-gap: 14px; padding-bottom: 14px; border-bottom: 2px solid var(--ink); }
+.brand { display: flex; align-items: center; gap: 12px; }
+.brand h1 { font: 900 38px/1.15 Georgia, "Times New Roman", var(--font-serif);
+  color: var(--ink); letter-spacing: -.035em; margin: 0; }
+.brand h1 a { text-decoration: none; }
+.brand em { color: var(--accent-1); font-weight: 500; }
+.brand .mark { width: 37px; height: 42px; flex: none; color: var(--accent-1); }
+.tagline { color: var(--text-soft); font-size: 14px; margin: 0; word-break: keep-all; }
+.header-right, .header-nav, .auth-area, .user-chip { display: flex; align-items: center; }
+.header-nav { justify-content: flex-end; flex-wrap: wrap; gap: 8px 20px; }
+.header-right { justify-content: flex-end; gap: 4px; }
+.auth-area { padding-left: 8px; gap: 10px; min-width: 0; }
+.user-chip { color: var(--muted); font-size: 13px; gap: 8px; max-width: 180px;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.user-chip .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); flex: none; }
+.icon-btn, .text-btn { display: inline-flex; justify-content: center; align-items: center;
+  background: transparent; color: var(--text-soft); }
+.icon-btn { width: 40px; height: 40px; padding: 0; border-radius: 50%; position: relative; flex: none; }
+.icon-btn .ico { width: 20px; height: 20px; }
+.text-btn { font-size: 14px; padding: 0; gap: 6px; min-height: 32px; white-space: nowrap; }
+.icon-btn:hover:not(:disabled) { background: var(--bg-2); }
+.text-btn:hover:not(:disabled), .text-btn[aria-expanded="true"], .text-btn[aria-pressed="true"],
+.icon-btn[aria-pressed="true"] { color: var(--accent-1); }
+.text-btn:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 4px; }
+.bell-count { display: none; background: #9a2b25; color: white; position: absolute; right: -2px; top: 0;
+  min-width: 16px; border-radius: var(--r-full); font-size: 12px; padding: 0 4px; }
 .bell-count.shown { display: inline-block; }
-.user-chip {
-  display: flex; align-items: center; gap: 8px;
-  padding: 6px 12px; border-radius: var(--r-full);
-  background: var(--bg-card-2); border: 1px solid var(--border);
-  font-size: var(--fs-sm); box-shadow: var(--shadow-sm);
-  max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.user-chip .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); flex-shrink: 0; }
+.btn-sm { padding: 8px 13px; font-size: 13px; border-radius: var(--r-md); }
+.btn-lg { padding: 14px 28px; font-size: var(--fs-md); }
+.btn-outline { background: transparent; color: var(--text); border: 1px solid var(--border-strong); }
+.btn-outline:hover:not(:disabled) { background: var(--bg-card-2); border-color: var(--muted); }
+.btn-primary { background: var(--accent-1); color: var(--bg-card-2); }
+#demo-note { color: var(--archive-fg); background: var(--archive-bg); padding: 10px 14px;
+  margin: 16px 0 0; font-size: 14px; border-radius: var(--r-md); word-break: keep-all; }
+.header-panel:not([open]) { display: none; }
+.header-panel[open] { margin: 16px 0 0; }
+.guide { font-size: 14px; }
+.guide p { margin: 0 0 12px; max-width: 72ch; }
+.guide .guide-links, .copy-line { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px; }
+.guide-links a { color: var(--accent-1); font-weight: 600; padding-block: 4px; }
+.copy-line { background: var(--bg-2); border-radius: var(--r-md); padding: 8px 10px 8px 14px;
+  margin-bottom: 10px; gap: 8px; }
+.copy-line code { flex: 1; min-width: 18ch; overflow-wrap: anywhere; user-select: all; font: 13px/1.6 var(--font-mono); }
+.copy-line button { padding: 7px 12px; font-size: 13px; }
+#agent-tip { color: var(--muted); font-size: 13px; }
+#feed-choice { margin: 0 0 14px 8px; padding: 6px; font: inherit; color: var(--ink); background: var(--bg-card-2);
+  border: 1px solid var(--rule); border-radius: var(--r-md); max-width: 100%; }
+#feed-privacy { font-size: 13px; color: var(--muted); }
+#agent-prompt { font-family: var(--font-sans); word-break: keep-all; }
 
-/* ── Cards ────────────────────────────────────────────────────────────────── */
-.card {
-  background: var(--bg-card);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-  padding: var(--sp-5) var(--sp-6);
-  margin-bottom: var(--sp-4);
-  box-shadow: var(--shadow-sm);
-  animation: fadeInUp .35s cubic-bezier(.4,0,.2,1) both;
+/* ── 공개 기록 검색과 목록 ──────────────────────────────────────────────────── */
+#list-card { margin-top: 32px; }
+.list-header { display: grid; gap: 16px; }
+.list-heading, .list-tools, .filters, .list-search, .reader-actions, .story-tools {
+  display: flex; align-items: center;
 }
-@keyframes fadeInUp {
-  from { opacity: 0; transform: translateY(8px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
+.list-heading { justify-content: space-between; flex-wrap: wrap; gap: 6px 16px; }
+.list-heading h2 { font: 700 21px/1.4 var(--font-serif); margin: 0; letter-spacing: -.02em; }
+#story-total { font: 500 14px/1.5 var(--font-sans); margin-left: 6px; color: var(--muted);
+  font-variant-numeric: tabular-nums; }
+.list-tools { gap: 22px; }
+.list-tools .text-btn { font-size: 13px; font-weight: 500; }
+.list-tools .ico { width: 16px; height: 16px; }
+#story-sort { font-size: 14px; font-weight: 500; background: transparent; padding: 5px 2px;
+  border: none; cursor: pointer; min-height: 36px; }
+#story-sort option { background: var(--bg); }
+.list-search { padding: 0 12px 0 18px; gap: 12px; border-radius: 10px; background: var(--bg-card-2);
+  border: 1px solid var(--rule); transition: border-color .15s; }
+.list-search:focus-within { border-color: var(--accent-1); outline: 2px solid var(--info-border); }
+.list-search-icon { position: relative; display: inline-flex; color: var(--text-soft); flex-shrink: 0; }
+.list-search-icon .ico { width: 22px; height: 22px; }
+.list-search-icon.spin .ico { visibility: hidden; }
+.list-search-input { min-width: 0; width: 100%; padding: 12px 0; border: 0; outline: 0; flex: 1;
+  background: transparent; font-size: 16px; }
+.list-search-input::placeholder { color: var(--muted); opacity: 1; }
+.list-search-input::-webkit-search-cancel-button { display: none; }
+.list-search kbd { font: 13px/1 var(--font-mono); color: var(--muted);
+  padding: 5px 8px; border: 1px solid var(--border-strong); border-radius: 5px; }
+.list-search:focus-within kbd, .list-search-clear:not([hidden]) + kbd { display: none; }
+.filters { flex-wrap: wrap; gap: 2px 24px; border-bottom: 1px solid var(--rule); }
+.chip { padding: 6px 0 12px; background: transparent; color: var(--muted);
+  position: relative; font-size: 14px; font-weight: 500; border-radius: 0; white-space: nowrap;
+  min-height: 40px; display: flex; align-items: center; gap: 5px; }
+.chip:hover { color: var(--ink); }
+.chip.active { color: var(--accent-1); font-weight: 700; }
+.chip.active::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px;
+  height: 3px; background: currentColor; }
+.chip-badge { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--accent-1); }
+#chip-mine { margin-left: auto; }
+#chip-mine.hidden + #chip-saved { margin-left: auto; }
+#saved-count { font-size: 12px; font-variant-numeric: tabular-nums; }
+#chip-saved .ico { width: 16px; height: 16px; }
+.search-status, #shelf-note { color: var(--muted); font-size: 14px; margin: 0; }
+.entry { display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start; gap: 12px; border-bottom: 1px solid var(--border-strong); }
+.list-item { color: var(--text); text-decoration: none; display: block; padding: 22px 0; min-width: 0; }
+.entry .save-btn { margin: 12px -8px 0 0; color: var(--muted); }
+.save-btn[aria-pressed="true"] .ico { fill: currentColor; }
+.list-meta, .entry-footer { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap;
+  color: var(--muted); font-size: 13px; line-height: 1.55; font-variant-numeric: tabular-nums; }
+.list-meta time { font-variant-numeric: tabular-nums; }
+.label-kindness { color: var(--kindness-fg); }
+.label-critique, .entry-deleted { color: var(--critique-fg); }
+.list-meta strong { font-size: 13px; }
+.entry-footer { margin-top: 10px; }
+.entry-source { display: inline-flex; align-items: center; gap: 5px; }
+.entry-source .ico { width: 15px; height: 15px; }
+.entry-live { color: var(--ok); }
+.entry-archived { color: var(--archive-fg); font-weight: 600; }
+.entry-cta { display: inline-flex; align-items: center; gap: 5px; color: var(--accent-1);
+  margin-left: auto; font-weight: 600; }
+.list-body { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  overflow: hidden; margin-top: 8px; font-size: 16px; line-height: 1.75;
+  word-break: keep-all; overflow-wrap: anywhere; transition: color .15s; }
+.list-item:hover .list-body, .list-item:focus-visible .list-body { color: var(--accent-1); }
+.list-item:hover .entry-cta { text-decoration: underline; }
+.feature { padding: 26px 0 28px; }
+.feature .list-body { font: 600 23px/1.65 var(--font-serif);
+  letter-spacing: -.022em; -webkit-line-clamp: 3; margin-block: 12px 16px; }
+.feature .entry-footer { margin-top: 16px; }
+.feature + .save-btn { margin-top: 17px; }
+mark { background: var(--kindness-bg); color: var(--ink); }
+.excerpt-note { font-size: 14px; color: var(--muted); display: block; margin-top: 6px; }
+.new-badge { font-size: 12px; font-weight: 600; color: var(--accent-1); }
+.load-more-container { text-align: center; padding: 24px 0 0; }
+#load-more-btn { font-size: 14px; width: 100%; max-width: 320px; min-height: 44px; }
+.empty p { margin: 8px auto 16px; font-size: 14px; max-width: 50ch; word-break: keep-all; }
+.empty .ico { display: block; margin: 0 auto 14px; color: var(--accent-1); width: 30px; height: 30px; }
+.empty .empty-text { color: var(--ink); font-size: 18px; font-weight: 600; }
+.empty button { min-height: 40px; }
+.skeleton { padding: 24px 0; display: grid; gap: 12px; border-bottom: 1px solid var(--border); }
+.skeleton i { height: 14px; border-radius: 4px; background: var(--border); }
+.skeleton i:first-child { width: 120px; height: 12px; }
+.skeleton i:last-child { width: 62%; }
+.screen-reader { position: absolute; overflow: hidden; width: 1px; height: 1px;
+  padding: 0; margin: -1px; clip-path: inset(50%); white-space: nowrap; }
+.section-title { font-size: 14px; font-weight: 700; color: var(--text-soft); margin: 0; }
+.section-title.gap-below { margin-bottom: var(--sp-3); }
 
-/* ── Buttons ──────────────────────────────────────────────────────────────── */
-button {
-  appearance: none; border: 0; cursor: pointer;
-  padding: 10px 18px; border-radius: var(--r-md);
-  font: 600 14px/1 var(--font-sans);
-  background: var(--text); color: var(--bg);
-  transition: transform var(--t-fast) ease, box-shadow var(--t-fast) ease, opacity var(--t-fast) ease;
-}
-button:hover:not(:disabled) { transform: translateY(-1px); box-shadow: var(--shadow-md); }
-button:active:not(:disabled) { transform: translateY(0); }
-button:disabled { opacity: .45; cursor: not-allowed; }
-.btn-sm { padding: 8px 14px; font-size: 13px; border-radius: var(--r-md); }
-.btn-lg { padding: 14px 28px; font-size: var(--fs-md); border-radius: var(--r-md); font-weight: 700; }
-.btn-outline {
-  background: transparent; color: var(--text);
-  border: 1.5px solid var(--border-strong);
-}
-.btn-outline:hover:not(:disabled) { background: var(--bg-card-2); }
-.btn-primary {
-  background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
-  color: #fff;
-}
-
-/* ── Featured card (피처-퍼스트) ──────────────────────────────────────────── */
-.list-item.feature {
-  display: block; cursor: pointer; position: relative; overflow: hidden;
-  padding: var(--sp-6); margin-bottom: var(--sp-5);
-  border: 1px solid var(--border-strong); border-radius: var(--r-lg);
-  background: var(--bg-card-2); box-shadow: var(--shadow-feature);
-  transition: transform var(--t-base), box-shadow var(--t-base);
-}
-.list-item.feature:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); }
-.list-item.feature::before {            /* 좌측 듀얼톤 굵은 룰 */
-  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px;
-  background: var(--rule);               /* catCls 누락 폴백 */
-}
-.list-item.feature.is-kindness::before { background: var(--kindness-rule); }
-.list-item.feature.is-critique::before { background: var(--critique-rule); }
-.list-item.feature.is-kindness { background: linear-gradient(180deg, var(--kindness-wash), transparent 45%), var(--bg-card-2); }
-.list-item.feature.is-critique { background: linear-gradient(180deg, var(--critique-wash), transparent 45%), var(--bg-card-2); }
-/* 박제(SEALED) 피처: 카테고리 듀얼톤 위에 봉인 정체성을 덮어씀 */
-.list-item.feature.is-sealed::before { background: var(--seal-wax); }
-.list-item.feature.is-sealed { background: linear-gradient(180deg, rgba(201,162,74,.12), transparent 46%), var(--bg-card-2); }
-.feature.is-sealed .feat-kicker { padding-right: 86px; }   /* 우상단 SEALED 알약과 겹침 방지 */
-.feat-sealed-chip {
-  display: inline-flex; align-items: center; gap: 6px;
-  font-family: var(--font-mono); font-size: var(--fs-xs); font-weight: 700; letter-spacing: .04em;
-  color: var(--seal-fg); background: linear-gradient(135deg, var(--seal-wax), var(--seal-wax-2));
-  border: 1px solid var(--seal-gold); border-radius: var(--r-full); padding: 3px 11px;
-}
-.feat-kicker { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: var(--sp-3); }
-.feat-label {
-  font-family: var(--font-sans); font-size: var(--fs-eyebrow); font-weight: 700;
-  letter-spacing: .14em; text-transform: uppercase; color: var(--muted);
-}
-.feat-body {
-  font-family: var(--font-serif); font-size: var(--fs-feature); line-height: 1.5; font-weight: 600;
-  color: var(--ink); letter-spacing: -.01em;
-  max-height: calc(1.5em * 4); overflow: hidden;   /* line-clamp 대신 — ::first-letter/float 충돌 회피 */
-  margin: 0 0 var(--sp-4); word-break: keep-all;
-}
-.feat-body .dropcap {                   /* 드롭캡(첫 글자가 문자일 때만 JS가 삽입) */
-  font-size: 2.6em; font-weight: 900; line-height: .8;
-  float: left; margin: 6px 10px 0 0; color: var(--accent-1);
-}
-.feature.is-kindness .feat-body .dropcap { color: var(--kindness-accent); }
-.feature.is-critique .feat-body .dropcap { color: var(--critique-accent); }
-.feature.is-sealed   .feat-body .dropcap { color: var(--seal-wax); }
-.feat-foot {
-  display: flex; align-items: center; gap: 12px 14px; flex-wrap: wrap;
-  padding-top: var(--sp-3); border-top: 1px solid var(--border);
-  font-size: var(--fs-sm); color: var(--muted);
-}
-.feat-foot .vote-mini { display: inline-flex; align-items: center; gap: 8px; }
-.feat-foot .vote-mini strong { font-family: var(--font-mono); color: var(--text); }
-.feat-foot .mini-bar { width: 80px; }    /* 기존 .mini-bar 재사용 */
-.feat-cta { margin-left: auto; font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--accent-1); font-weight: 700; }
-.feat-cta::after { content: ' →'; }
-/* 박제 글: 우상단 미니 봉인 스탬프 */
-.feat-seal {
-  position: absolute; top: var(--sp-4); right: var(--sp-4);
-  font-family: var(--font-mono); font-size: var(--fs-2xs); font-weight: 800; letter-spacing: .14em;
-  color: #fff; background: radial-gradient(circle at 35% 30%, var(--seal-wax-hi), var(--seal-wax-2) 78%);
-  border: 1.5px solid var(--seal-gold); border-radius: var(--r-full); padding: 4px 10px;
-  box-shadow: var(--shadow-seal);
-}
-
-/* ── List rows (정제된 색인 행) ───────────────────────────────────────────── */
-.list-item {
-  display: flex; align-items: flex-start; gap: 14px;
-  padding: 16px 4px 16px 14px; position: relative;
-  border-bottom: 1px solid var(--border); cursor: pointer;
-  transition: padding var(--t-base), background var(--t-base);
-}
-.list-item:last-child { border-bottom: 0; }
-.list-item::before {                    /* 듀얼톤 헤어라인 */
-  content: ''; position: absolute; left: 0; top: 16px; bottom: 16px; width: 3px; border-radius: 2px;
-  background: transparent;
-}
-.list-item.is-kindness::before { background: var(--kindness-rule); }
-.list-item.is-critique::before { background: var(--critique-rule); }
-.list-item:hover { padding-left: 18px; background: rgba(43,38,33,.025); }
-@media (prefers-color-scheme: dark) { .list-item:hover { background: rgba(240,234,222,.03); } }
-.list-body {
-  flex: 1; min-width: 0;
-  font-family: var(--font-serif); font-size: var(--fs-md); line-height: 1.55; font-weight: 500;
-  color: var(--text); word-break: keep-all;
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-  transition: color var(--t-base);
-}
-.list-item:hover .list-body { color: var(--accent-1); }
-.list-meta {
-  font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--muted);
-  text-align: right; flex-shrink: 0;
-  display: flex; flex-direction: column; gap: 4px; align-items: flex-end;
-}
-.mini-bar { display: inline-block; width: 50px; height: 4px; background: var(--border);
-  border-radius: var(--r-full); overflow: hidden; vertical-align: middle; }
-.mini-bar-fill { height: 100%; border-radius: var(--r-full);
-  background: linear-gradient(90deg, var(--accent-1), var(--accent-2)); transition: width .4s; }
-.mini-bar.archived .mini-bar-fill { background: var(--seal-wax); width: 100% !important; }
-.new-badge { display: inline-block; background: var(--seal-wax); color: #fff;
-  font-family: var(--font-mono); font-size: var(--fs-2xs); font-weight: 800; letter-spacing: .04em;
-  padding: 1px 5px; border-radius: var(--r-sm); margin-right: 6px; vertical-align: middle; }
-
-/* ── Story detail (매거진 타이포) ─────────────────────────────────────────── */
-#story-card .card { position: relative; overflow: hidden;
-  background: var(--bg-card-2); border: 1px solid var(--border-strong);
-  border-radius: var(--r-lg); box-shadow: var(--shadow-feature); padding: var(--sp-8) var(--sp-8) var(--sp-6); }
-#story-card .card.is-kindness { border-top: 3px solid var(--kindness-rule); }
-#story-card .card.is-critique { border-top: 3px solid var(--critique-rule); }
-.story-meta {
-  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-  margin-bottom: var(--sp-5); padding-bottom: var(--sp-3); border-bottom: 1px solid var(--rule);
-}
-#story-time { font-family: var(--font-mono); font-size: var(--fs-sm); color: var(--muted); }
-.story-body {
-  white-space: pre-wrap; font-family: var(--font-serif);
-  line-height: 1.9; font-size: var(--fs-lg); color: var(--ink);
-  margin-top: var(--sp-5); letter-spacing: -.003em; word-break: keep-all;
-}
-.story-body::first-letter {
-  font-family: var(--font-serif); font-weight: 900; font-size: 2.6em; line-height: .82;
-  float: left; margin: 8px 12px 0 0; color: var(--accent-1);
-}
-#story-card .card.is-kindness .story-body::first-letter { color: var(--kindness-accent); }
-#story-card .card.is-critique .story-body::first-letter { color: var(--critique-accent); }
-.story-body.no-dropcap::first-letter { font-size: inherit; font-weight: inherit; float: none; margin: 0; line-height: inherit; color: inherit; }
+/* ── 읽기와 인용 ──────────────────────────────────────────────────────────── */
+#story-card { margin-top: 20px; scroll-margin-top: 16px; }
+#story-card .card { padding: 16px 32px 30px; border-radius: var(--r-lg); background: var(--bg-card-2);
+  border: 1px solid var(--rule); animation: openStory .18s cubic-bezier(.19,1,.22,1); }
+@keyframes openStory { from { transform: translateY(4px); opacity: .85; } }
+.story-meta { display: flex; align-items: center; gap: 12px; padding-bottom: 12px;
+  border-bottom: 1px solid var(--border-strong); font-size: 14px; }
+.story-meta .btn-close-story { margin-left: auto; }
+#story-time { font-variant-numeric: tabular-nums; }
+.story-body { white-space: pre-wrap; font: 500 18px/1.95 var(--font-serif); color: var(--ink);
+  max-width: 68ch; word-break: keep-all; overflow-wrap: anywhere; margin: 26px auto; }
+.reader-actions { border-top: 1px solid var(--border-strong); margin-top: 20px;
+  padding-top: 14px; justify-content: space-between; gap: 8px 24px; flex-wrap: wrap; }
+.story-tools { gap: 8px 22px; flex-wrap: wrap; }
+.reader-actions button { min-height: 38px; }
+.poetic-overlay { margin: 16px 0; font-size: 14px; color: var(--muted); }
+.poetic-overlay summary { width: fit-content; font-weight: 600; cursor: pointer; padding: 6px 0; }
+.poetic-reason-text { font: 500 16px/1.8 var(--font-serif); color: var(--text-soft); margin: 8px 0; }
+.volatility-container { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.volatility-bar { background: var(--border); height: 4px; width: 72px; }
+.volatility-bar-fill { background: var(--accent-1); height: 100%; }
+.cit-status-live { color: var(--ok); }
+.cit-checked { font-size: 12px; display: block; color: var(--muted); }
+.cit-log-toggle .ico { width: 18px; height: 18px; }
+#story-card .deletion-alert { margin-bottom: 12px; }
+#deletion-alert-title { color: var(--critique-fg); }
+#story-card .cit-archive { margin: 0 0 10px; padding: 6px 10px; font: 500 13px/1.5 var(--font-sans); }
+#story-card .vote-section { padding: 20px 0 0; background: transparent; border: 0;
+  border-top: 1px solid var(--rule); border-radius: 0; }
+#story-card .vote-label { font-size: 14px; letter-spacing: normal; color: var(--text); }
+#story-card .vote-explain { font-size: 13px; margin: 12px 0 16px; }
+#btn-vote { min-height: 46px; font-size: 15px; }
+#btn-vote.btn-voted:disabled { opacity: 1; }
+#vote-status:empty { display: none; }
+#story-card .vote-bar { height: 6px; }
+#story-card .vote-bar-fill { background: var(--accent-1); animation: none; }
+#story-card .urgency-banner { flex-wrap: wrap; }
+#story-card .badge { font-size: 13px; line-height: 1.5; border-radius: 4px; padding: 3px 8px; }
+#story-card .cit-status { font-family: var(--font-sans); letter-spacing: 0; font-size: 12px; }
+#story-card .cit-title { font-size: 15px; }
+#story-card .cit-domain { font-size: 13px; }
+#story-card .btn-recheck { min-height: 36px; font-size: 13px; }
 
 /* 배지 */
 .badge { display: inline-block; padding: 5px 12px; border-radius: var(--r-full);
@@ -474,18 +427,12 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 }
 .btn-recheck { padding: 4px 10px; font-size: var(--fs-xs); }
 .cit-list { display: flex; flex-direction: column; gap: var(--sp-1); }
-.cit-item { display: flex; align-items: center; justify-content: space-between; transition: padding var(--t-fast); }
-.cit-item:hover .cit-title { color: var(--accent-1); }
-.cit-favicon {
-  width: 20px; height: 20px; border-radius: var(--r-sm);
-  background: var(--bg-card-2); flex-shrink: 0; border: 1px solid var(--border);
-}
+
 .cit-content { flex: 1; min-width: 0; }
 .cit-title { font-family: var(--font-sans); font-size: var(--fs-base); font-weight: 500;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: color var(--t-base); }
-.cit-domain { font-size: var(--fs-xs); color: var(--muted); margin-top: 2px; }
+  word-break: keep-all; overflow-wrap: anywhere; transition: color var(--t-base); }
+.cit-domain { overflow-wrap: anywhere; font-size: var(--fs-xs); color: var(--muted); margin-top: 2px; }
 .cit-arrow { color: var(--muted); flex-shrink: 0; font-size: var(--fs-base); }
-.cit-main-link.is-deleted .cit-title { text-decoration: line-through; opacity: .55; }
 .cit-status { display: inline-block; font-family: var(--font-mono); font-size: var(--fs-xs); font-weight: 700;
   padding: 1px 6px; border-radius: var(--r-sm); margin-left: 4px; letter-spacing: .04em; }
 .cit-status-deleted { background: var(--critique-bg); color: var(--critique-fg); }
@@ -507,8 +454,8 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .deletion-alert {
   display: flex; align-items: flex-start; gap: 12px;
   margin-top: var(--sp-4); padding: 14px 16px; border-radius: var(--r-md);
-  background: linear-gradient(135deg, var(--critique-wash), var(--bg-card-2));
-  border: 1px solid var(--critique-border); border-left: 4px solid var(--critique-rule); }
+  background: var(--critique-wash);
+  border: 1px solid var(--critique-border);  }
 .deletion-alert-icon { font-size: 20px; flex-shrink: 0; line-height: 1.2; }
 .deletion-alert-body { flex: 1; font-size: var(--fs-base); line-height: 1.6; }
 .deletion-alert-body strong {
@@ -520,7 +467,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   display: flex; align-items: flex-start; gap: 12px;
   margin-top: var(--sp-4); padding: 14px 16px; border-radius: var(--r-md);
   background: var(--archive-bg); color: var(--archive-fg);
-  border: 1px solid var(--seal-border); border-left: 4px solid var(--seal-gold);
+  border: 1px solid var(--seal-border);
 }
 .capture-alert-icon { font-size: 20px; flex-shrink: 0; line-height: 1.2; }
 .capture-alert-body { flex: 1; font-size: var(--fs-base); line-height: 1.6; }
@@ -531,73 +478,19 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   margin: 0 6px; background: rgba(0,0,0,.15); border-radius: var(--r-full); overflow: hidden; }
 .capture-alert-value .val-bar i { display: block; height: 100%; background: var(--seal-gold); border-radius: var(--r-full); }
 
-/* ── ★ 박제 SEALED 히어로 ─────────────────────────────────────────────────── */
-.archive-hero {
-  position: relative; overflow: hidden;
-  margin-top: var(--sp-6);
-  display: flex; align-items: center; gap: 18px;
-  padding: 22px 22px 22px 92px;          /* 좌측 봉인 스탬프 자리 확보 */
-  text-decoration: none; color: var(--seal-fg);
-  border-radius: var(--r-lg);
-  background:
-    radial-gradient(120% 140% at 100% 0%, rgba(201,162,74,.18), transparent 55%),
-    repeating-linear-gradient(0deg, rgba(243,231,211,.035) 0 1px, transparent 1px 4px), /* 봉랍판 결 */
-    linear-gradient(135deg, var(--seal-bg), var(--seal-bg-2));
-  border: 1.5px solid var(--seal-border);
-  box-shadow: var(--shadow-seal);
-  transition: transform var(--t-base) var(--ease), box-shadow var(--t-base) var(--ease);
-}
-.archive-hero::after {                    /* 금박 광택(타임캡슐) */
-  content: ''; position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(115deg, transparent 40%, rgba(243,231,211,.07) 50%, transparent 60%);
-}
-.archive-hero:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
-/* 밀랍 봉인 스탬프 — 원형 왁스 메달(기존 .archive-icon, 🗄 중앙) */
-.archive-icon {
-  position: absolute; left: 18px; top: 50%; transform: translateY(-50%) rotate(-7deg);
-  width: 56px; height: 56px; flex-shrink: 0;
-  display: flex; align-items: center; justify-content: center;
-  font-size: 24px; line-height: 1; color: #fff8ef;
-  border-radius: 50%;
-  background: radial-gradient(circle at 34% 28%, var(--seal-wax-hi) 0%, var(--seal-wax-2) 78%);
-  border: 2px solid var(--seal-gold);
-  box-shadow: var(--shadow-seal), inset 0 2px 6px rgba(255,255,255,.20), inset 0 -3px 8px rgba(0,0,0,.30);
-  text-shadow: 0 1px 1px rgba(0,0,0,.4);
-  animation: sealStamp .55s cubic-bezier(.2,1.3,.4,1) both;
-}
-.archive-icon::after {                    /* 봉인 톱니(우표 느낌) */
-  content: ''; position: absolute; inset: -5px; border-radius: 50%;
-  background: radial-gradient(circle, transparent 60%, var(--seal-wax-2) 61%) 0 0/9px 9px round;
-  -webkit-mask: radial-gradient(circle at center, #000 64%, transparent 65%);
-          mask: radial-gradient(circle at center, #000 64%, transparent 65%);
-  opacity: .55; z-index: -1;
-}
-@keyframes sealStamp {
-  0%   { transform: translateY(-50%) rotate(-7deg) scale(2.0); opacity: 0; }
-  60%  { transform: translateY(-50%) rotate(-7deg) scale(.92); opacity: 1; }
-  100% { transform: translateY(-50%) rotate(-7deg) scale(1); }
-}
+/* ── 서명된 보존본 링크 ───────────────────────────────────────────────────── */
+.archive-hero { display: flex; gap: 12px; align-items: flex-start;
+  margin-top: var(--sp-6); padding: 18px 20px; text-decoration: none;
+  border-radius: var(--r-md); background: var(--archive-bg); color: var(--archive-fg); }
+.archive-hero > .ico { width: 23px; height: 23px; margin-top: 1px; }
 .archive-text { flex: 1; min-width: 0; }
-.archive-text .lbl {
-  font-family: var(--font-serif); font-size: var(--fs-base); font-weight: 800; letter-spacing: .02em;
-  color: var(--seal-gold); display: flex; align-items: center; gap: 8px;
-}
-.archive-text .lbl::after {              /* 금박 SEALED 인장 라벨 */
-  content: 'SEALED'; font-family: var(--font-mono);
-  font-size: var(--fs-2xs); font-weight: 700; letter-spacing: .18em;
-  color: var(--seal-fg-muted);
-  border: 1px solid var(--seal-border); border-radius: var(--r-sm); padding: 1px 6px;
-}
-.archive-text .tx { font-family: var(--font-mono); font-size: var(--fs-sm); color: var(--seal-fg-muted);
-  margin-top: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.archive-text .ts { font-family: var(--font-serif); font-style: italic; font-size: var(--fs-sm);
-  color: var(--seal-fg-muted); margin-top: 4px; }
-.archive-warn {
-  margin-top: var(--sp-3); font-family: var(--font-sans);
-  font-size: var(--fs-xs); font-weight: 700; line-height: 1.6;
-  color: #f6cf8a; background: rgba(201,162,74,.14);
-  border: 1px solid var(--seal-border); border-radius: var(--r-sm); padding: 7px 11px;
-}
+.archive-text .lbl { font-size: 16px; line-height: 1.6; font-weight: 700; }
+.archive-text .lbl::after { content: ' ↗'; }
+.archive-hero:hover .lbl { text-decoration: underline; text-underline-offset: .2em; }
+.archive-text .tx { font: 13px/1.6 var(--font-mono); margin-top: 6px; overflow-wrap: anywhere; }
+.archive-text .ts { font-size: 13px; margin-top: 4px; }
+.archive-warn { margin-top: var(--sp-3); font-size: 13px; line-height: 1.6; }
+
 .archive-warn.hidden { display: none; }
 
 /* ── 무결성 검증 패널 ─────────────────────────────────────────────────────── */
@@ -613,7 +506,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .verify-intro { font-size: 12px; color: var(--muted); margin: 12px 0 14px; line-height: 1.55; }
 .verify-rows { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; font-size: 12px; }
 .verify-row { display: flex; align-items: flex-start; gap: 8px; padding: 4px 0; }
-.verify-row .vlabel { flex-shrink: 0; width: 80px; font-weight: 600; color: var(--muted); font-size: 11px; }
+.verify-row .vlabel { flex-shrink: 0; width: 80px; font-weight: 600; color: var(--muted); font-size: 12px; }
 .verify-row .vval { flex: 1; min-width: 0; font-family: var(--font-mono); word-break: break-all; font-size: var(--fs-xs); }
 .verify-row .vval.match { color: var(--ok); }
 .verify-row .vval.mismatch { color: var(--err); }
@@ -640,14 +533,13 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .vote-bar { position: relative; height: 10px; background: var(--border);
   border-radius: var(--r-full); overflow: hidden; margin-bottom: var(--sp-3); }
 .vote-bar-fill { position: absolute; top: 0; left: 0; height: 100%;
-  background: linear-gradient(90deg, var(--accent-1), var(--accent-2));
+  background: var(--accent-1);
   border-radius: var(--r-full); transition: width .8s cubic-bezier(.4,0,.2,1); }
 #vote-status { margin-top: var(--sp-3); }
 .vote-explain { margin: var(--sp-3) 0 0; font-size: var(--fs-xs); color: var(--muted); line-height: 1.65; }
 .vote-explain strong { color: var(--text); }
-.vote-bar.complete .vote-bar-fill { background: linear-gradient(90deg, var(--seal-wax), var(--seal-gold));
-  animation: pulse 1.5s ease-in-out infinite; }
-@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.72} }
+.vote-bar.complete .vote-bar-fill { background: var(--ok); }
+
 .urgency-banner { margin-bottom: var(--sp-3); padding: 9px 12px; border-radius: var(--r-md);
   font-size: var(--fs-sm); line-height: 1.6; display: flex; align-items: center; gap: 6px;
   background: var(--info-bg); border: 1px solid var(--info-border); color: var(--text); }
@@ -658,55 +550,23 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   .urgency-banner.urgency-medium { background: #3a2906; color: #f0cf86; border-color: #5a4a28; }
 }
 .urgency-banner .uo { font-family: var(--font-mono); font-size: var(--fs-xs); margin-left: auto; opacity: .8; }
-.btn-vote { background: linear-gradient(135deg, var(--accent-1), var(--accent-2)); color: #fff; width: 100%; }
+.btn-vote { background: #9d3829; color: #fff; width: 100%; }
+.btn-vote:hover:not(:disabled) { background: #80291f; }
 .btn-voted { background: var(--archive-bg); color: var(--archive-fg);
   border: 1.5px solid var(--seal-gold); cursor: default; width: 100%; }
 .btn-voted:hover { transform: none; box-shadow: none; }
-
-/* ── Stories list 헤더 / 필터 칩 ──────────────────────────────────────────── */
-.list-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
-  gap: 12px; margin-bottom: var(--sp-5); padding-bottom: var(--sp-3); border-bottom: 1px solid var(--rule); }
-.section-title { font-family: var(--font-mono); font-size: var(--fs-xs); font-weight: 700;
-  letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: 0; }
-.section-title.gap-below { margin-bottom: var(--sp-3); }
-.login-desc { margin: 0 0 var(--sp-4); }
-.filters { display: flex; gap: 6px; flex-wrap: wrap; }
-.chip { padding: 6px 13px; border-radius: var(--r-full);
-  font-family: var(--font-sans); font-size: var(--fs-sm); font-weight: 600;
-  background: transparent; color: var(--muted); border: 1px solid var(--border-strong);
-  cursor: pointer; transition: all var(--t-base); }
-.chip:hover { color: var(--text); border-color: var(--text); }
-.chip.active { background: var(--ink); color: var(--bg); border-color: var(--ink); }
-.chip-badge { display: inline-block; background: var(--seal-wax); color: #fff;
-  font-family: var(--font-mono); font-size: var(--fs-2xs); font-weight: 700; padding: 1px 5px;
-  border-radius: var(--r-full); margin-left: 4px; min-width: 14px; text-align: center; vertical-align: middle; }
-/* 이야기 검색 박스 — 헤더에서 한 줄을 통째로 차지(전체 폭) */
-.list-search { flex: 1 1 100%; min-width: 0; display: flex; align-items: center; gap: 8px;
-  background: var(--bg-card-2); border: 1px solid var(--border-strong); border-radius: var(--r-full);
-  padding: 7px 14px; transition: border-color var(--t-base); }
-.list-search:focus-within { border-color: var(--text); }
-.list-search-icon { font-size: var(--fs-sm); opacity: .7; flex-shrink: 0; }
-.list-search-input { flex: 1; min-width: 0; border: none; background: transparent; outline: none;
-  font-family: var(--font-sans); font-size: var(--fs-base); color: var(--text); }
-.list-search-input::placeholder { color: var(--muted); }
-.list-search-input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
-.list-search-clear { flex-shrink: 0; border: none; background: transparent; color: var(--muted);
-  cursor: pointer; font-size: var(--fs-base); line-height: 1; padding: 2px 6px; border-radius: var(--r-full); }
-.list-search-clear:hover { color: var(--text); background: var(--bg-2); }
-.search-status { flex: 1 1 100%; margin: 0; font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--muted); }
 
 /* ── 발행소 기록(접이식 통계 대시보드) ───────────────────────────────────── */
 .dash-collapse {
   margin-top: var(--sp-8);
   background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--r-lg);
-  overflow: hidden; box-shadow: var(--shadow-sm);
+  overflow: hidden;
 }
 .dash-collapse > summary {
   cursor: pointer; user-select: none; list-style: none;
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
   padding: 16px 20px;
-  font-family: var(--font-mono); font-size: var(--fs-xs); font-weight: 700;
-  letter-spacing: .14em; text-transform: uppercase; color: var(--muted);
+  font-size: 14px; font-weight: 600; color: var(--text);
 }
 .dash-collapse > summary::-webkit-details-marker { display: none; }
 .dash-collapse > summary::after { content: '▾'; transition: transform var(--t-base); }
@@ -715,12 +575,12 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .dash-collapse .dash-card { border: 0; border-top: 1px solid var(--border); border-radius: 0;
   margin: 0; box-shadow: none; background: transparent; padding: var(--sp-5) var(--sp-6); animation: none; }
 /* 수집 사이트: 서버의 수집 설정과 마지막 확인 결과를 분리해서 보여준다. */
-.sources-directory { margin: 0 0 var(--sp-6); scroll-margin-top: 16px; }
+.sources-directory { scroll-margin-top: 16px; }
 .sources-directory > summary { font-family: var(--font-sans); font-size: var(--fs-base);
   letter-spacing: 0; text-transform: none; color: var(--text); }
 .sources-summary-count { font-size: var(--fs-xs); font-weight: 400; color: var(--muted); margin-left: 8px; }
 .sources-intro { margin: 0 0 var(--sp-3); font-size: var(--fs-sm); color: var(--muted); }
-.sources-runtime { padding: 12px 14px; background: var(--bg-2); border-left: 3px solid var(--accent-2);
+.sources-runtime { padding: 12px 14px; background: var(--bg-2); border: 1px solid var(--rule);
   border-radius: var(--r-sm); font-size: var(--fs-sm); line-height: 1.7; }
 .sources-runtime strong { display: block; color: var(--text); }
 .sources-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: var(--sp-4); }
@@ -791,7 +651,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .tp-mission { font-family: var(--font-serif); font-size: var(--fs-base); line-height: 1.7; color: var(--text); }
 .tp-never { padding: 12px 14px; border-radius: var(--r-md); line-height: 1.7; font-size: var(--fs-sm);
   background: var(--critique-wash, var(--bg-card-2)); border: 1px solid var(--critique-border);
-  border-left: 4px solid var(--critique-rule); }
+   }
 .tp-never li { margin-left: 18px; }
 .tp-list { font-size: var(--fs-sm); line-height: 1.7; }
 .tp-list li { margin-left: 18px; }
@@ -801,7 +661,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   font-size: var(--fs-xs); line-height: 1.5; }
 .tp-mod .dot { flex-shrink: 0; width: 9px; height: 9px; border-radius: 50%; margin-top: 4px;
   background: var(--border); }
-.tp-mod.on .dot { background: var(--ok, #2f7d4f); box-shadow: 0 0 6px rgba(47,125,79,.5); }
+.tp-mod.on .dot { background: var(--ok, #2f7d4f); }
 .tp-mod .nm { font-weight: 700; color: var(--text); }
 .tp-mod .role { color: var(--muted); }
 .tp-kv { display: flex; flex-wrap: wrap; gap: 8px 18px; font-family: var(--font-mono);
@@ -895,11 +755,9 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 }
 .toast.fadeOut { animation: fadeOutRight .25s ease both; }
 @keyframes fadeOutRight { to { transform: translateX(120%); opacity: 0; } }
-.toast.success { border-left: 3px solid var(--ok); }
-.toast.error   { border-left: 3px solid var(--err); }
-.toast.info    { border-left: 3px solid var(--accent-1); }
-.toast.archive { border-left: 3px solid var(--seal-wax);
-  background: linear-gradient(135deg, rgba(201,162,74,.14), var(--bg-card-2)); }
+.toast.success { border-color: var(--ok); }
+.toast.error { border-color: var(--err); }
+.toast.archive { border-color: var(--seal-wax); }
 
 /* ── Login (우측 상단 원버튼) ─────────────────────────────────────────────── */
 .btn-login-google {
@@ -935,35 +793,7 @@ summary:focus-visible, .list-item:focus-visible, .chip:focus-visible,
     animation-duration: .001ms !important; animation-iteration-count: 1 !important;
     transition-duration: .001ms !important; scroll-behavior: auto !important;
   }
-  .archive-icon { animation: none; transform: translateY(-50%) rotate(-7deg); }  /* 봉인 정적 표시 */
   .vote-bar.complete .vote-bar-fill { animation: none; }
-}
-
-/* ── Mobile ───────────────────────────────────────────────────────────────── */
-@media (max-width: 540px) {
-  .wrap { padding: 24px 16px 88px; }
-  .header { align-items: flex-start; padding-bottom: var(--sp-4); }
-  .brand h1 { font-size: 27px; }
-  .brand .tagline { font-size: var(--fs-xs); }
-  .list-item.feature { padding: var(--sp-5); }
-  .feat-body { font-size: 21px; max-height: calc(1.5em * 5); }
-  .feat-body .dropcap { font-size: 2.2em; }
-  .feat-cta { margin-left: 0; flex-basis: 100%; }
-  #story-card .card { padding: var(--sp-6) var(--sp-5); }
-  .story-body { font-size: var(--fs-md); line-height: 1.85; }
-  .story-body::first-letter { font-size: 2em; }
-  .stats-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
-  .stat-num { font-size: 22px; }
-  .archive-hero { padding: 18px 18px 18px 80px; }
-  .archive-icon { width: 48px; height: 48px; left: 16px; font-size: 20px; }
-  .list-meta { font-size: var(--fs-2xs); }
-  .dash-collapse > summary { padding: 14px 16px; }
-  .filters { gap: 8px; }
-  .chip { min-height: 40px; }
-  .btn-recheck { min-height: 36px; }
-  .feat-seal { top: var(--sp-3); right: var(--sp-3); }
-  .feature.is-sealed .feat-kicker { padding-right: 78px; }
-  #toasts { left: 14px; right: 14px; bottom: 14px; max-width: none; }
 }
 
 /* ── 신규 기능 (툴팁, 탑버튼, 출처 이력) ── */
@@ -1069,13 +899,10 @@ summary:focus-visible, .list-item:focus-visible, .chip:focus-visible,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  transition: padding var(--t-fast);
-}
-.cit-item:hover {
-  padding-left: 4px;
 }
 .cit-main-link {
   display: flex;
+  min-width: 0;
   align-items: center;
   gap: 12px;
   flex: 1;
@@ -1086,11 +913,9 @@ summary:focus-visible, .list-item:focus-visible, .chip:focus-visible,
 .cit-main-link:hover .cit-title {
   color: var(--accent-1);
 }
-.cit-main-link.is-deleted .cit-title {
-  text-decoration: line-through;
-  opacity: 0.55;
-}
 .cit-log-toggle {
+  flex: none;
+  white-space: nowrap;
   background: transparent;
   color: var(--muted);
   border: none;
@@ -1142,7 +967,7 @@ summary:focus-visible, .list-item:focus-visible, .chip:focus-visible,
 }
 @media (max-width: 480px) {
   .cit-log-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 .cit-log-row {
@@ -1155,174 +980,209 @@ summary:focus-visible, .list-item:focus-visible, .chip:focus-visible,
   color: var(--muted);
 }
 .cit-log-val {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-family: var(--font-mono);
   font-weight: 500;
   text-align: right;
   color: var(--text);
 }
 
-/* ── 문학적 시각화 추가 스타일 ── */
-.story-ghost {
-  opacity: 0.35 !important;
-  transition: opacity var(--t-slow) var(--ease), transform var(--t-base) var(--ease) !important;
+/* ── 작은 화면에서는 탐색 도구와 분류를 두 줄로 나눈다 ────────────────────────── */
+@media (max-width: 820px) {
+  .wrap { padding: 24px 24px 80px; }
+  .header { row-gap: 9px; }
+  .brand h1 { font-size: 32px; }
+  .brand .mark { width: 30px; height: 36px; }
+  .tagline { grid-column: 1/-1; }
+  .header-nav { grid-column: 1/-1; justify-content: flex-start; gap: 20px; }
+  .filters { gap: 4px 18px; }
+  #chip-mine, #chip-mine.hidden + #chip-saved { margin-left: 0; }
 }
-.story-ghost:hover {
-  opacity: 0.85 !important;
-  transform: translateY(-2px);
+@media (max-width: 670px) {
+  .wrap { padding: 22px 20px 72px; }
+  .header { grid-template-columns: minmax(0,1fr); padding-bottom: 6px; gap: 6px; }
+  .brand { gap: 9px; }
+  .brand h1 { font-size: 31px; }
+  .brand .mark { width: 30px; height: 34px; }
+  .header .tagline { font-size: 13px; }
+  .header-right { grid-column: 1; grid-row: 3; justify-self: end; min-width: 0; gap: 0; }
+  .header-nav { grid-column: 1; grid-row: 3; align-self: start; justify-self: start; gap: 16px; }
+  .header-nav button { min-height: 40px; font-size: 13px; }
+  .header-nav button .ico { display: none; }
+  .auth-area { padding-left: 8px; font-size: 13px; }
+  .auth-area:has(.user-chip:only-child), .auth-area:has(.guest-label) { display: none; }
+  .auth-area .user-chip { max-width: 90px; display: none; }
+  #btn-login-header, #btn-logout { font-size: 12px; padding: 8px; }
+  #btn-login-header svg { display: none; }
+  .header-panel .dash-card { padding: 16px; }
+  .copy-line { display: grid; grid-template-columns: minmax(0,1fr); padding: 10px 14px; }
+  .copy-line code { min-width: 0; }
+  .copy-line button { justify-self: end; min-height: 38px; }
+  #feed-choice { display: block; margin: 6px 0 14px; width: 100%; }
+  #list-card { margin-top: 18px; }
+  .list-header { gap: 12px; }
+  .list-heading { column-gap: 8px; }
+  .list-heading h2 { font-size: 19px; }
+  #story-total { font-size: 13px; margin-left: 3px; }
+  .list-tools { gap: 14px; }
+  .list-tools .text-btn { width: 34px; height: 40px; }
+  .list-tools .ico { width: 19px; height: 19px; }
+  .list-tools .shortcut-label { display: none; }
+  .list-search { gap: 10px; padding: 0 6px 0 13px; }
+  .list-search-input { padding: 10px 0; }
+  .list-search kbd { display: none; }
+  .filters { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 0;
+    padding-bottom: 6px; }
+  .chip { font-size: 13px; min-height: 40px; padding: 0 3px; justify-content: center; }
+  .chip.active { border-radius: 6px; background: var(--info-bg); }
+  .chip.active::after { display: none; }
+  .chip-badge, #chip-saved .ico { display: none; }
+  .entry { position: relative; display: block; }
+  .entry .save-btn { position: absolute; top: 9px; right: -8px; margin: 0; }
+  .list-item { padding: 18px 0; }
+  .list-body { font-size: 15px; -webkit-line-clamp: 3; }
+  .feature .list-body { font-size: 19px; margin-block: 10px; -webkit-line-clamp: 4; }
+  .list-meta { padding-right: 36px; }
+  .list-meta, .entry-footer { font-size: 12px; gap: 5px 10px; }
+  .entry-cta { font-size: 12px; }
+  #story-card .card { padding: 12px 18px 20px; }
+  .story-body { font-size: 17px; line-height: 1.85; margin: 20px 0; }
+  .story-meta { gap: 8px; padding-bottom: 10px; }
+  .story-meta .text-btn { min-height: 38px; font-size: 13px; }
+  .story-meta .text-btn .ico { width: 16px; }
+  #story-time { font-size: 12px; }
+  .story-tools, .reader-actions { gap: 4px 16px; }
+  .reader-actions button { font-size: 13px; padding: 0; }
+  .reader-actions .ico { width: 16px; }
+  .stats-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .stat-num { font-size: 22px; }
+  .archive-hero { padding: 14px; gap: 8px; }
+  .dash-collapse > summary { padding: 14px 16px; }
+  #toasts { left: 14px; right: 14px; bottom: 14px; max-width: none; }
+  .scroll-top-btn { bottom: 12px; right: 12px; }
 }
-
-.story-flash-deleted {
-  animation: flashRed 1.8s ease-out 1;
-  border: 1.5px solid var(--critique-rule) !important;
-  box-shadow: 0 0 25px rgba(179, 38, 30, 0.25) !important;
+@media (max-width: 395px) {
+  .wrap { padding-inline: 16px; }
+  .header-nav, .list-tools { gap: 12px; }
+  .header-right .icon-btn { width: 36px; }
+  .auth-area { padding-left: 3px; }
+  .list-tools { gap: 6px; }
+  .story-tools { gap: 12px; }
+  .reader-actions { gap: 10px; }
+  .reader-actions .btn-receipt .ico { display: none; }
 }
-
-@keyframes flashRed {
-  0% {
-    background-color: rgba(179, 38, 30, 0.45);
-    box-shadow: 0 0 40px rgba(179, 38, 30, 0.7);
-    transform: scale(1.02);
-  }
-  50% {
-    background-color: rgba(179, 38, 30, 0.15);
-    box-shadow: 0 0 20px rgba(179, 38, 30, 0.3);
-    transform: scale(0.99);
-  }
-  100% {
-    background-color: var(--bg-card-2);
-    transform: scale(1);
-  }
-}
-
-/* AI의 재해석: 이중 레이어 시적 각색 스타일 */
-.poetic-overlay {
-  position: relative;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
-  padding: var(--sp-5) var(--sp-6);
-  margin-bottom: var(--sp-5);
-  overflow: hidden;
-  box-shadow: var(--shadow-sm);
-}
-@media (prefers-color-scheme: dark) {
-  .poetic-overlay {
-    background: rgba(0, 0, 0, 0.15);
-  }
-}
-.poetic-reason-text {
-  font-family: var(--font-serif);
-  font-size: var(--fs-lg);
-  font-weight: 700;
-  line-height: 1.6;
-  color: var(--accent-1);
-  font-style: italic;
-  text-align: center;
-  position: relative;
-  z-index: 2;
-  word-break: keep-all;
-}
-.poetic-reason-text::before {
-  content: '“';
-  font-size: 2em;
-  line-height: 0;
-  vertical-align: -0.4em;
-  margin-right: 4px;
-  opacity: 0.5;
-}
-.poetic-reason-text::after {
-  content: '”';
-  font-size: 2em;
-  line-height: 0;
-  vertical-align: -0.4em;
-  margin-left: 4px;
-  opacity: 0.5;
-}
-
-.volatility-container {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  margin-top: 10px;
-  font-size: var(--fs-xs);
-  color: var(--muted);
-  font-family: var(--font-mono);
-  z-index: 2;
-  position: relative;
-}
-.volatility-bar {
-  width: 60px;
-  height: 4px;
-  background: var(--border);
-  border-radius: var(--r-full);
-  overflow: hidden;
-}
-.volatility-bar-fill {
-  height: 100%;
-  background: linear-gradient(90deg, var(--accent-2), var(--accent-1));
-}
-
-/* 뒷 레이어: 흘러가는 날것의 텍스트 노이즈 */
-.story-bg-noise {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  opacity: 0.04;
-  pointer-events: none;
-  overflow: hidden;
-  font-family: var(--font-sans);
-  font-size: 11px;
-  color: var(--text);
-  line-height: 1.4;
-  white-space: nowrap;
-}
-@media (prefers-color-scheme: dark) {
-  .story-bg-noise {
-    opacity: 0.025;
-  }
-}
-.noise-row {
-  display: block;
-  white-space: nowrap;
-  animation: tickerScroll 25s linear infinite;
-}
-.noise-row:nth-child(even) {
-  animation-direction: reverse;
-  animation-duration: 35s;
+@media (max-width: 359px) {
+  .header-nav, .header-right { justify-self: stretch; grid-row: auto; }
+  .header-right { justify-content: flex-start; }
+  .header-nav { grid-row: 3; }
+  .header-nav button { min-height: 36px; }
+  .header .auth-area:has(.user-chip:only-child), .header .auth-area:has(.guest-label),
+  .header .auth-area .user-chip { display: flex; }
+  .brand h1 { font-size: 26px; }
+  .chip { font-size: 12px; }
+  .list-tools .text-btn { width: 30px; }
+  .list-heading h2 { font-size: 17px; }
+  .reader-actions .ico { display: none; }
+  .story-tools { gap: 9px; }
+  #story-card .card { padding-inline: 12px; }
+  .dash-collapse .dash-card { padding: 12px; }
 }
 
-@keyframes tickerScroll {
-  0% { transform: translateX(0%); }
-  100% { transform: translateX(-50%); }
-}
 </style>
 </head>
 <body>
+<svg class="svg-set" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17l-6-4-6 4Z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.4" cy="10.4" r="7"/><path d="m16 16 5 5"/></symbol>
+  <symbol id="i-auto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path fill="currentColor" stroke="none" d="M12 3v18a9 9 0 0 0 0-18"/></symbol>
+  <symbol id="i-dark" viewBox="0 0 24 24"><path d="M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z"/></symbol>
+  <symbol id="i-light" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 6-2 6-2 8h16c0-2-2-2-2-8M10 20a2.2 2.2 0 0 0 4 0"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="m10 14 4-4m-2.8-3.2 2.4-2.4a4.2 4.2 0 0 1 6 6l-2.4 2.4m-4.4 4.4-2.4 2.4a4.2 4.2 0 0 1-6-6l2.4-2.4"/></symbol>
+  <symbol id="i-feed" viewBox="0 0 24 24"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9"/><circle cx="5.5" cy="18.5" r="1.5" fill="currentColor"/></symbol>
+  <symbol id="i-sites" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5M17 7l5 5-5 5M14 4l-4 16"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M4 16V5a2 2 0 0 1 2-2h10"/></symbol>
+  <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M5 3h14v18l-4-2-3 2-3-2-4 2V3Zm4 5h6m-6 5h6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+  <symbol id="i-off" viewBox="0 0 24 24"><path d="m14 6 1-1a3.5 3.5 0 0 1 5 5l-2 2m-8 6-1 1a3.5 3.5 0 0 1-5-5l2-2M4 4l16 16"/></symbol>
+  <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M3 6h2c5 0 9 12 14 12h2m-3-3 3 3-3 3M3 18h2c2 0 3-1 5-3m4-6c2-2 3-3 5-3h2m-3-3 3 3-3 3"/></symbol>
+</svg>
 <div class="wrap">
-
-  <!-- 헤더 / 마스트헤드 -->
   <header class="header">
     <div class="brand">
-      <p class="kicker">웹2.5 타임캡슐 아카이브</p>
-      <h1>Heart &amp; Critique</h1>
-      <p class="tagline">이야기의 출처를 확인하고 투표로 보존할 기록을 선택하세요.</p>
+      <svg class="mark" viewBox="0 0 36 40" aria-hidden="true">
+        <path fill="currentColor" d="M1 2h34v36L18 30 1 38z"/>
+        <path fill="var(--bg)" d="M18 24C15 21 8 17 8 12a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3c0 5-7 9-10 12Z"/>
+      </svg>
+      <h1><a href="/">Heart <em>&amp;</em> Critique</a></h1>
     </div>
     <div class="header-right">
-      <button class="btn-sm btn-outline" id="sources-open" type="button" aria-controls="sources-collapse" aria-expanded="false">수집 사이트</button>
-      <button class="theme-btn" id="theme-btn" title="테마 변경 (시스템/밝게/어둡게)" aria-label="테마 변경">
-        🌗
+      <button class="icon-btn theme-btn" id="theme-btn" title="테마 변경" aria-label="테마 변경"></button>
+      <button class="icon-btn bell-btn" id="bell-btn" title="새 글 표시를 읽음으로 바꾸기" aria-label="새 글 표시를 읽음으로 바꾸기">
+        <svg class="ico" aria-hidden="true"><use href="#i-bell"/></svg><span class="bell-count" id="bell-count"></span>
       </button>
-      <button class="bell-btn" id="bell-btn" title="이전 방문 이후 새 이야기 보기" aria-label="새 이야기 알림">
-        🔔<span class="bell-count" id="bell-count"></span>
-      </button>
-      <div class="auth-area" id="auth-area">
-        <span class="muted text-sm">로딩 중…</span>
+      <div class="auth-area" id="auth-area"></div>
+    </div>
+    <p class="tagline">글의 출처를 확인하고 함께 보존할 이야기에 투표하세요.</p>
+    <nav class="header-nav" aria-label="아카이브 이용 안내">
+      <button class="text-btn" id="sources-open" aria-controls="sources-collapse" aria-expanded="false">
+        <svg class="ico" aria-hidden="true"><use href="#i-sites"/></svg>수집 사이트</button>
+      <button class="text-btn" id="feed-open" aria-controls="feed-guide" aria-expanded="false">
+        <svg class="ico" aria-hidden="true"><use href="#i-feed"/></svg>구독</button>
+      <button class="text-btn" id="agent-open" aria-controls="agent-guide" aria-expanded="false" data-search-api hidden>
+        <svg class="ico" aria-hidden="true"><use href="#i-code"/></svg>AI 연동</button>
+    </nav>
+  </header>
+  <p id="demo-note" hidden><strong>체험 모드</strong> · 가상의 글과 출처입니다. 투표 기록은 서버를 끄면 사라집니다.</p>
+  <noscript>
+    <section class="simple-reader" aria-label="가벼운 읽기 화면">
+      <p>자바스크립트 없이도 글과 참고 출처를 읽을 수 있습니다. 투표할 때는 자바스크립트를 켜 주세요.</p>
+      <form action="/read" method="get" role="search">
+        <input name="q" type="search" aria-label="검색어" placeholder="본문과 해설에서 검색" maxlength="80">
+        <button class="btn-sm btn-outline" type="submit">검색</button>
+      </form>
+      <p><a href="/read">전체 목록</a> · <a href="/read?view=kindness">선행</a> · <a href="/read?view=archived">보존됨</a> · <a href="/feed/all.xml">Atom 구독</a></p>
+    </section>
+  </noscript>
+  <details class="dash-collapse header-panel" id="agent-guide">
+    <summary>AI 에이전트로 공개 기록 검색하기</summary>
+    <div class="dash-card guide">
+      <p>읽기 전용 MCP 서버를 추가하면 AI가 글과 출처를 찾을 수 있습니다. 로그인이나 API 키는 필요 없습니다. 투표와 비공개 수집 원문은 도구에서 제외됩니다.</p>
+      <div class="copy-line" id="mcp-line"><code id="mcp-url"></code><button type="button" id="copy-mcp">MCP 주소 복사</button></div>
+      <p id="agent-tip"></p>
+      <p>OpenAPI를 지원하는 도구에는 아래 주소를 가져오세요. 검색과 인용 조회만 포함합니다.</p>
+      <div class="copy-line"><code id="agent-schema-url"></code><button type="button" id="copy-agent-schema">OpenAPI 주소 복사</button></div>
+      <div class="copy-line"><code id="agent-prompt">최근 선행 기록을 3편 찾아 주고, 각 글의 링크와 출처를 마지막으로 확인한 시각을 알려 줘.</code><button id="copy-prompt">요청 복사</button></div>
+      <div class="guide-links">
+        <a href="/api/search?view=kindness&amp;limit=3" target="_blank" rel="noopener">예시 결과</a>
+        <a href="/llms.txt" target="_blank" rel="noopener">llms.txt</a>
+        <a href="/.well-known/agent-card.json" target="_blank" rel="noopener">A2A 카드</a>
+        <a href="/openapi-public.json" target="_blank" rel="noopener">읽기 전용 OpenAPI</a>
+        <a href="/docs" target="_blank" rel="noopener">전체 API 문서</a>
       </div>
     </div>
-  </header>
+  </details>
+  <details class="dash-collapse header-panel" id="feed-guide">
+    <summary>새 기록 구독하기</summary>
+    <div class="dash-card guide">
+      <p>구독할 목록을 선택한 뒤 주소를 복사해 RSS 또는 Atom 리더에 추가하세요.</p>
+      <label for="feed-choice">구독할 목록</label>
+      <select id="feed-choice">
+        <option value="search" id="feed-search" hidden>현재 검색 조건</option>
+        <option value="all" selected>전체 이야기</option><option value="archived">보존된 글</option>
+        <option value="deleted">삭제 신호가 있는 글</option><option value="extreme">언론 보도 격차가 큰 글</option>
+      </select>
+      <p id="feed-privacy" hidden>최근 50건을 구독합니다. 검색어와 선택한 분류가 구독 주소에 포함되므로 공유 전 확인하세요.</p>
+      <div class="copy-line"><code id="feed-url"></code><button id="copy-feed">주소 복사</button></div>
+    </div>
+  </details>
 
-  <details class="dash-collapse sources-directory" id="sources-collapse">
+  <details class="dash-collapse sources-directory header-panel" id="sources-collapse">
     <summary><span>수집 사이트 <span class="sources-summary-count" id="sources-summary-count">대상 목록과 확인 결과</span></span></summary>
     <div class="dash-card">
       <p class="sources-intro">인기 사이트의 공개 게시판과 RSS를 확인합니다. 사이트별 수집 대상, 접근 상태와 최근 캡처 수를 살펴보세요.</p>
@@ -1348,34 +1208,41 @@ summary:focus-visible, .list-item:focus-visible, .chip:focus-visible,
   </details>
 
   <!-- 현재 스토리 -->
-  <div id="story-card" class="hidden" tabindex="-1">
+  <div id="story-card" class="hidden" role="region" aria-label="이야기 전문" tabindex="-1">
     <div class="card">
       <div class="story-meta">
         <span class="badge" id="story-badge"></span>
         <span class="muted text-sm" id="story-time"></span>
-        <button class="btn-sm btn-outline btn-share" id="btn-share" style="margin-left:auto"
-                title="이 글의 링크 공유" aria-label="이 글의 링크 공유">🔗 공유</button>
-        <button class="btn-sm btn-outline btn-receipt" id="btn-receipt" style="margin-left:6px"
-                title="이 글을 QR 영수증 이미지로 저장" aria-label="이 글을 QR 영수증 이미지로 저장">🧾 영수증</button>
-        <button class="btn-sm btn-outline btn-close-story" id="btn-close-story" style="margin-left:6px"
-                title="이야기 닫기 (Esc)" aria-label="이야기 닫기 (Esc)">✕</button>
+        <button class="text-btn btn-close-story" id="btn-close-story"
+                title="목록으로 돌아가기 (Esc)" aria-keyshortcuts="Escape">
+          <svg class="ico" aria-hidden="true"><use href="#i-back"/></svg>목록으로</button>
+      </div>
+      <div class="story-body" id="story-body"></div>
+      <div class="reader-actions">
+        <button class="text-btn save-btn" data-search-api hidden id="btn-save" aria-pressed="false">
+          <svg class="ico" aria-hidden="true"><use href="#i-bookmark"/></svg><span>저장</span></button>
+        <div class="story-tools">
+          <button class="text-btn" id="btn-cite" title="글 링크, 발행일, 출처와 관측 시각을 복사합니다">
+            <svg class="ico" aria-hidden="true"><use href="#i-copy"/></svg>인용 복사</button>
+          <button class="text-btn" id="btn-share" title="이 글의 링크 공유">
+            <svg class="ico" aria-hidden="true"><use href="#i-link"/></svg>공유</button>
+          <button class="text-btn btn-receipt" id="btn-receipt" title="이 글을 QR 영수증 이미지로 저장">
+            <svg class="ico" aria-hidden="true"><use href="#i-receipt"/></svg>영수증</button>
+        </div>
       </div>
 
       <!-- 캡처→승격 기원 (from_capture 글 전용): 삭제된 원본을 살아있을 때 캡처해 복원 -->
       <div class="capture-alert hidden" id="capture-alert">
-        <span class="capture-alert-icon">🪦</span>
         <div class="capture-alert-body">
-          <strong>사라진 원본을 복원한 글</strong>
+          <strong>원본을 바탕으로 다시 쓴 글</strong>
           <span id="capture-alert-detail"></span>
           <div class="capture-alert-value hidden" id="capture-alert-value"></div>
         </div>
       </div>
 
-      <!-- 시적 각색 레이어 -->
-      <div class="poetic-overlay hidden" id="poetic-overlay">
-        <!-- 배경의 날것의 텍스트 노이즈 -->
-        <div class="story-bg-noise" id="story-bg-noise"></div>
-        <div class="poetic-reason-text" id="poetic-reason-text"></div>
+      <details class="poetic-overlay hidden" id="poetic-overlay">
+        <summary>해설과 휘발성 지수</summary>
+        <p class="poetic-reason-text" id="poetic-reason-text"></p>
         <div class="volatility-container">
           <span>휘발성 지수</span>
           <div class="volatility-bar" id="volatility-bar" role="progressbar" aria-label="휘발성 지수" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0">
@@ -1383,22 +1250,20 @@ summary:focus-visible, .list-item:focus-visible, .chip:focus-visible,
           </div>
           <span id="volatility-val">0/10</span>
         </div>
-      </div>
-
-      <div class="story-body" id="story-body"></div>
+      </details>
 
       <!-- 출처 -->
       <div class="citations hidden" id="citations-section">
         <div class="cit-header">
           <p class="section-title">참고 출처</p>
-          <button class="btn-sm btn-outline btn-recheck" id="btn-recheck">🔄 재검사</button>
+          <button class="btn-sm btn-outline btn-recheck" id="btn-recheck">출처 재검사</button>
         </div>
         <!-- 삭제된 출처 알림 (deleted_count > 0일 때만 표시) -->
         <div class="deletion-alert hidden" id="deletion-alert">
-          <span class="deletion-alert-icon" aria-hidden="true">🚨</span>
+
           <div class="deletion-alert-body">
-            <strong id="deletion-alert-title">출처가 삭제되었습니다</strong>
-            <span id="deletion-alert-detail">이 사연의 흔적이 지워지고 있습니다. 박제 가치가 큽니다.</span>
+            <strong id="deletion-alert-title"></strong>
+            <span id="deletion-alert-detail"></span>
           </div>
         </div>
         <div class="cit-list" id="citations-list"></div>
@@ -1406,7 +1271,7 @@ summary:focus-visible, .list-item:focus-visible, .chip:focus-visible,
 
       <!-- 박제 hero -->
       <a class="archive-hero hidden" id="archive-hero" target="_blank" rel="noopener">
-        <div class="archive-icon" aria-hidden="true">🗄</div>
+        <svg class="ico" aria-hidden="true"><use href="#i-receipt"/></svg>
         <div class="archive-text">
           <div class="lbl" id="archive-lbl">Arweave 영구 박제됨</div>
           <div class="tx" id="archive-tx"></div>
@@ -1417,11 +1282,11 @@ summary:focus-visible, .list-item:focus-visible, .chip:focus-visible,
 
       <!-- 무결성 검증 패널 (박제된 글 전용) -->
       <details class="verify-card hidden" id="verify-card">
-        <summary class="verify-summary">🔐 박제 무결성 검증</summary>
+        <summary class="verify-summary">보존본 서명과 본문 검증</summary>
         <div class="verify-body">
           <p class="verify-intro">Arweave에서 원본을 받아 ECDSA-secp256k1 서명을 브라우저에서 직접 검증하고, 박제본과 지금 화면의 본문을 대조해 박제 이후 변경 여부까지 확인합니다. 서버를 신뢰할 필요 없이 누구나 재현할 수 있습니다 — <a href="https://github.com/tomeido/HeartCritiqueEAS/blob/main/docs/TRANSPARENCY.md" target="_blank" rel="noopener">신뢰 모델·재현 절차 문서</a></p>
           <div class="verify-rows" id="verify-rows"></div>
-          <button class="btn-sm btn-primary" id="btn-verify">🔍 검증 실행</button>
+          <button class="btn-sm btn-primary" id="btn-verify">검증 실행</button>
           <div class="verify-steps" id="verify-steps"></div>
           <div class="verify-final" id="verify-final"></div>
         </div>
@@ -1430,56 +1295,71 @@ summary:focus-visible, .list-item:focus-visible, .chip:focus-visible,
       <!-- 투표 -->
       <div class="vote-section" id="vote-section">
         <div class="vote-row">
-          <span class="vote-label">공론화 투표</span>
+          <span class="vote-label">보존 투표</span>
           <span class="vote-num"><strong id="vote-num">0</strong> / <span id="vote-threshold">3</span> 표</span>
         </div>
         <!-- 임계값 감축 사유 -->
         <div class="urgency-banner hidden" id="urgency-banner"></div>
-        <div class="vote-bar" id="vote-bar" role="progressbar" aria-label="공론화 투표 진행률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div class="vote-bar" id="vote-bar" role="progressbar" aria-label="보존 투표 진행률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
           <div class="vote-bar-fill" id="vote-bar-fill" style="width:0%"></div>
         </div>
-        <button class="btn-vote btn-sm" id="btn-vote" disabled>로그인 후 투표</button>
         <p class="vote-explain" id="vote-explain"></p>
+        <button class="btn-vote btn-sm" id="btn-vote" disabled aria-describedby="vote-explain">투표 현황 확인 중</button>
         <div class="status" id="vote-status" role="status" aria-live="polite"></div>
       </div>
     </div>
   </div>
 
-  <!-- 큐레이션된 이야기 (피처-퍼스트 피드) -->
-  <div class="card" id="list-card" tabindex="-1">
+  <main id="list-card" tabindex="-1" aria-label="공개 기록">
     <div class="list-header">
-      <p class="section-title">큐레이션된 이야기</p>
+      <div class="list-heading">
+        <h2>공개 기록 <span id="story-total" aria-live="polite"></span></h2>
+        <div class="list-tools">
+          <button class="text-btn" id="random-story" aria-label="무작위 한 편 읽기" title="목록에서 무작위로 한 편 읽기">
+            <svg class="ico" aria-hidden="true"><use href="#i-shuffle"/></svg><span class="shortcut-label">무작위 한 편</span></button>
+          <button class="text-btn" id="copy-search" title="검색어와 필터를 포함한 목록 링크 복사" aria-label="목록 공유 링크 복사">
+            <svg class="ico" aria-hidden="true"><use href="#i-link"/></svg><span class="shortcut-label">목록 공유</span></button>
+          <select id="story-sort" aria-label="이야기 정렬">
+            <option value="newest">최신순</option>
+            <option value="oldest">오래된순</option>
+            <option value="votes">투표순</option>
+          </select>
+        </div>
+      </div>
+      <div class="list-search" role="search">
+        <span class="list-search-icon" aria-hidden="true"><svg class="ico"><use href="#i-search"/></svg></span>
+        <input type="search" id="story-search" class="list-search-input" autocomplete="off"
+               enterkeyhint="search" maxlength="80" placeholder="본문과 해설에서 검색" aria-controls="story-list" aria-keyshortcuts="/" aria-label="이야기 검색 (/)">
+        <button class="icon-btn list-search-clear" id="story-search-clear" type="button" hidden aria-label="검색어 지우기"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button>
+        <kbd aria-hidden="true">/</kbd>
+      </div>
       <div class="filters" role="group" aria-label="이야기 필터">
         <button class="chip active" data-filter="all">전체</button>
         <button class="chip" data-filter="kindness">선행</button>
         <button class="chip" data-filter="critique">비판</button>
-        <button class="chip" data-filter="deleted">🚨 삭제된 출처</button>
-        <button class="chip" data-filter="archived">🗄 박제됨</button>
-        <button class="chip hidden" data-filter="mine" id="chip-mine"
-                title="로그인 계정으로 투표한 글 — 내 결단의 기록">🗳 내 투표</button>
-      </div>
-      <div class="list-search">
-        <span class="list-search-icon" aria-hidden="true">🔍</span>
-        <input type="search" id="story-search" class="list-search-input" autocomplete="off"
-               enterkeyhint="search" placeholder="이야기 검색 — 본문 키워드 (/)" aria-label="이야기 검색 (/)">
-        <button class="list-search-clear" id="story-search-clear" type="button" hidden aria-label="검색어 지우기">✕</button>
+        <button class="chip" data-filter="archived">보존됨</button>
+        <button class="chip" data-filter="live" data-search-api hidden title="마지막 검사에서 열린 출처가 있는 글">출처 열림</button>
+        <button class="chip" data-filter="deleted" title="출처가 없어졌다는 신호가 있는 글">삭제 신호</button>
+        <button class="chip hidden" data-filter="mine" id="chip-mine">내 투표</button>
+        <button class="chip" data-filter="saved" id="chip-saved" title="이 브라우저에 저장한 글" data-search-api hidden>
+          <svg class="ico" aria-hidden="true"><use href="#i-bookmark"/></svg>저장함<span id="saved-count"></span></button>
       </div>
       <p class="search-status" id="search-status" role="status" aria-live="polite" hidden></p>
+      <p id="shelf-note" hidden>이 브라우저에 글 번호만 저장합니다. 저장함을 열면 현재 공개된 글을 다시 불러옵니다.</p>
     </div>
-    <div id="story-list">
-      <div class="empty" role="status">
-        <div class="empty-icon" aria-hidden="true"><span class="spin"></span></div>
-        <div class="empty-text">이야기를 불러오는 중입니다…</div>
-      </div>
+    <div id="story-list" aria-busy="true">
+      <span class="screen-reader" role="status">이야기를 불러오는 중입니다.</span>
+      <div class="skeleton" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="skeleton" aria-hidden="true"><i></i><i></i><i></i></div>
     </div>
-    <div class="load-more-container" id="load-more-container" style="display: none; text-align: center; margin: var(--sp-6) 0 var(--sp-4);">
-      <button class="btn-sm btn-outline" id="load-more-btn" style="width: 100%; max-width: 200px;" aria-controls="story-list" aria-label="더 많은 이야기 불러오기">더 보기</button>
+    <div class="load-more-container" id="load-more-container" hidden>
+      <button class="btn-sm btn-outline" id="load-more-btn" aria-controls="story-list">더 보기</button>
     </div>
-  </div>
+  </main>
 
   <!-- 발행소 기록 (통계) — 접이식, 최하단 -->
   <details class="dash-collapse" id="dash-collapse">
-    <summary>📊 발행소 기록 · 박제 현황 · 30일 추이</summary>
+    <summary>기록 통계와 최근 30일 추이</summary>
     <div class="dash-card">
       <div class="dash-header">
         <p class="section-title">📊 박제 현황</p>
@@ -1530,9 +1410,9 @@ summary:focus-visible, .list-item:focus-visible, .chip:focus-visible,
       <div class="feed-links">
         <span class="feed-label">📡 RSS 구독:</span>
         <a href="/feed/all.xml">전체</a>
-        <a href="/feed/archived.xml">박제됨</a>
+        <a href="/feed/archived.xml">보존됨</a>
         <a href="/feed/extreme.xml">언론 격차</a>
-        <a href="/feed/deleted.xml">사라진 출처</a>
+        <a href="/feed/deleted.xml">삭제 신호</a>
       </div>
 
       <!-- 투명성: 지금 적용 중인 정책·가중치 실시간 공개 (우릴 믿지 말고 검증하라) -->
@@ -1546,7 +1426,7 @@ summary:focus-visible, .list-item:focus-visible, .chip:focus-visible,
   <!-- 투명성 패널 — /api/transparency 스냅샷을 사람이 읽는 형태로.
        문서(TRANSPARENCY.md)가 '약속'이라면 이 패널은 '지금 서버의 실제 상태'다. -->
   <details class="dash-collapse" id="tp-collapse">
-    <summary>🔍 투명성 · 지금 적용 중인 정책과 한계</summary>
+    <summary>기록을 보존하는 기준과 한계</summary>
     <div class="dash-card">
       <div id="tp-body">
         <div class="empty"><div class="empty-text">여는 순간 서버의 현재 정책을 불러옵니다…</div></div>
@@ -1554,7 +1434,8 @@ summary:focus-visible, .list-item:focus-visible, .chip:focus-visible,
     </div>
   </details>
 
-  <!-- 박제 경제 · 후원 (실시간, network-aware) — 접지 않는 최하단 투명 공개 -->
+  <details class="dash-collapse" id="wallet-details">
+    <summary>보존 비용과 후원</summary>
   <div class="wallet-box" id="wallet-box">
     <div class="wallet-head">
       <span class="section-title">💰 박제 경제 · 후원 <span class="muted text-xs" style="font-weight:400">(실시간 · 누구나 검증 가능)</span></span>
@@ -1578,6 +1459,7 @@ summary:focus-visible, .list-item:focus-visible, .chip:focus-visible,
     </div>
   </div>
 
+  </details>
 </div>
 
 <button class="scroll-top-btn" id="scroll-top-btn" title="맨 위로 이동" aria-label="맨 위로 이동">↑</button>
@@ -1588,6 +1470,7 @@ summary:focus-visible, .list-item:focus-visible, .chip:focus-visible,
 let sb, cfg, session;
 let guestMode = false;         // Supabase 미설정(로컬 SQLite 모드): 게스트 신원으로 투표
 let currentStory = null;       // 현재 표시 중인 스토리 (arweave 필드 포함 가능)
+const archiveTitle = document.title;
 let allStories = [];
 let currentFilter = 'all';
 let displayLimit = 10;
@@ -1595,7 +1478,233 @@ let searchQuery = '';          // 서버 검색어(본문·시적 사유 부분�
 let myVotedIds = null;         // 내가 투표한 story id Set(비로그인/미로드=null). '내 투표' 필터용.
 let archivePollTimer = null;
 
-// ── 테마 관리 (LocalStorage + 3Way Toggle) ──────────────────────────────────
+// ── 공개 목록 링크와 저장함 ──────────────────────────────────────────────────
+const PUBLIC_VIEWS = ['all', 'kindness', 'critique', 'archived', 'live', 'deleted'];
+const SHELF_KEY = 'hc_saved_story_ids_v1';
+const SHELF_MAX = 100;
+let sortMode = 'newest';
+let savedIds = readSavedIds();
+
+function icon(name) {
+  return `<svg class="ico" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+}
+
+function readSavedIds() {
+  try {
+    const ids = JSON.parse(readPreference(SHELF_KEY) || '[]');
+    return new Set(ids.filter(id => typeof id === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)).slice(0, SHELF_MAX));
+  } catch (_) { return new Set(); }
+}
+
+function updateSaveButton(button, id) {
+  const saved = savedIds.has(id);
+  const label = saved ? '저장됨 · 저장 취소' : '저장';
+  button.setAttribute('aria-pressed', String(saved));
+  button.setAttribute('aria-label', label);
+  button.title = label + ' · 이 브라우저에만 적용';
+  const text = button.querySelector('span');
+  if (text) text.textContent = saved ? '저장됨' : '저장';
+}
+
+function syncShelf() {
+  document.getElementById('saved-count').textContent = savedIds.size || '';
+  if (currentStory?.id) updateSaveButton(document.getElementById('btn-save'), currentStory.id);
+  document.querySelectorAll('#story-list .save-btn').forEach(b => updateSaveButton(b, b.dataset.id));
+}
+
+async function toggleSave(id) {
+  if (!id) return;
+  const removing = savedIds.has(id);
+  if (!removing && savedIds.size >= SHELF_MAX) {
+    toast(`저장함이 가득 찼습니다. 최대 ${SHELF_MAX}편까지 저장할 수 있습니다.`);
+    return;
+  }
+  if (removing) savedIds.delete(id);
+  else savedIds.add(id);
+  let message = removing ? '저장함에서 뺐습니다.' : '이 브라우저의 저장함에 담았습니다.';
+  try { localStorage.setItem(SHELF_KEY, JSON.stringify([...savedIds])); }
+  catch (_) { message = '브라우저 저장소가 차단되어 이 페이지에서만 변경됩니다.'; }
+  toast(message);
+  syncShelf();
+  if (currentFilter === 'saved') {
+    const buttons = [...document.querySelectorAll('#story-list .save-btn')];
+    const index = buttons.indexOf(document.activeElement);
+    await loadStoryList();
+    if (index >= 0 && document.activeElement === document.body && currentFilter === 'saved') {
+      const next = document.querySelectorAll('#story-list .save-btn');
+      (next[Math.min(index, next.length - 1)] || document.getElementById('chip-saved')).focus();
+    }
+  }
+}
+
+window.addEventListener('storage', e => {
+  if (e.key && e.key !== SHELF_KEY) return;
+  savedIds = readSavedIds();
+  syncShelf();
+  if (currentFilter === 'saved') loadStoryList();
+});
+
+function isHomeList() {
+  return currentFilter === 'all' && !searchQuery && sortMode === 'newest';
+}
+
+function listKey() {
+  return JSON.stringify([searchQuery, currentFilter, sortMode,
+    currentFilter === 'mine' ? session?.user?.id : null,
+    currentFilter === 'saved' ? [...savedIds] : null]);
+}
+
+function publicListUrl() {
+  const url = new URL('/', location.origin);
+  // 개인 목록과 인증 콜백의 파라미터는 공유 주소에 넣지 않는다.
+  if (!PUBLIC_VIEWS.includes(currentFilter)) return url;
+  if (searchQuery) url.searchParams.set('q', searchQuery);
+  if (currentFilter !== 'all') url.searchParams.set('view', currentFilter);
+  if (sortMode !== 'newest') url.searchParams.set('sort', sortMode);
+  return url;
+}
+
+function syncListControls() {
+  document.querySelectorAll('.chip[data-filter]').forEach(chip => {
+    const selected = chip.dataset.filter === currentFilter;
+    chip.classList.toggle('active', selected);
+    chip.setAttribute('aria-pressed', String(selected));
+  });
+  document.getElementById('story-sort').value = sortMode;
+  const input = document.getElementById('story-search');
+  if (input.value.trim() !== searchQuery) input.value = searchQuery;
+  document.getElementById('story-search-clear').hidden = !searchQuery;
+  document.getElementById('copy-search').hidden = !PUBLIC_VIEWS.includes(currentFilter);
+  document.getElementById('shelf-note').hidden = currentFilter !== 'saved';
+  syncFeedChoice();
+}
+
+function readListLocation() {
+  const params = new URLSearchParams(location.search);
+  searchQuery = (params.get('q') || '').trim().slice(0, 80);
+  currentFilter = PUBLIC_VIEWS.includes(params.get('view')) ? params.get('view') : 'all';
+  sortMode = ['oldest','votes'].includes(params.get('sort')) ? params.get('sort') : 'newest';
+  syncListControls();
+  syncShelf();
+}
+
+function changeList(view, query, sort) {
+  cancelStoryLoad();
+  if (currentStory) closeStoryCard();
+  currentFilter = view;
+  searchQuery = query;
+  sortMode = sort;
+  displayLimit = 10;
+  syncListControls();
+  if (!location.hash.includes('access_token') && !new URLSearchParams(location.search).has('code')) {
+    try { history.replaceState({personal: !PUBLIC_VIEWS.includes(view)}, '', publicListUrl()); } catch (_) {}
+  }
+  loadStoryList();
+}
+
+async function copyValue(value, message) {
+  try {
+    await navigator.clipboard.writeText(value);
+    toast(message, 'success');
+  } catch (_) {
+    window.prompt('아래 내용을 복사하세요.', value);
+  }
+}
+
+function copyCitation() {
+  const s = currentStory;
+  if (!s?.id) return;
+  const excerpt = (s.body || '').replace(/\s+/g, ' ').trim();
+  const lines = [
+    `“${excerpt.slice(0, 100)}${excerpt.length > 100 ? '…' : ''}”`,
+    `Heart & Critique · ${(s.created_at || '').slice(0, 10)}`,
+    location.origin + '/s/' + s.id,
+  ];
+  for (const c of s.citations || []) {
+    const url = safeUrl(c.uri);
+    if (url === '#') continue;
+    const status = citationLabel(c);
+    const when = c.track_last_checked ? ' · ' + c.track_last_checked : '';
+    lines.push(`출처 · ${status}${when} · ${url}`);
+  }
+  if (s.arweave_tx_id) lines.push(`서명 검증 · ${location.origin}/api/verify/${s.id}`);
+  return copyValue(lines.join('\n'), '인용문과 출처 링크를 복사했습니다.');
+}
+
+function setupGuides() {
+  const mcp = cfg.mcp_url || '';
+  syncFeedChoice();
+  document.getElementById('mcp-url').textContent = mcp;
+  document.getElementById('mcp-line').hidden = !mcp;
+  document.getElementById('agent-tip').textContent = mcp
+    ? '연결 방식은 Streamable HTTP입니다. search로 찾고 fetch로 본문과 출처를 읽습니다.'
+    : '이 서버에서는 공개 MCP 주소가 설정되지 않았습니다. 아래의 A2A 카드나 공개 API를 이용하세요.';
+  document.getElementById('copy-mcp').onclick = () => copyValue(mcp, 'MCP 주소를 복사했습니다.');
+  const schema = new URL('/openapi-public.json', mcp || location.origin).href;
+  document.getElementById('agent-schema-url').textContent = schema;
+  document.getElementById('copy-agent-schema').onclick = () =>
+    copyValue(schema, '읽기 전용 OpenAPI 주소를 복사했습니다.');
+  document.getElementById('copy-prompt').onclick = () =>
+    copyValue(document.getElementById('agent-prompt').textContent, '예시 요청을 복사했습니다.');
+  if (cfg.demo) {
+    document.getElementById('demo-note').hidden = false;
+    document.getElementById('wallet-details').hidden = true;
+    document.getElementById('btn-recheck').hidden = true;
+  }
+  document.querySelectorAll('[data-search-api]').forEach(el => { el.hidden = !cfg.archive_search; });
+}
+
+const feedChoice = document.getElementById('feed-choice');
+function syncFeedChoice() {
+  const available = cfg?.archive_search && PUBLIC_VIEWS.includes(currentFilter)
+    && (searchQuery || currentFilter !== 'all');
+  const option = document.getElementById('feed-search');
+  option.hidden = !available;
+  option.disabled = !available;
+  if (available) feedChoice.value = 'search';
+  else if (feedChoice.value === 'search') feedChoice.value = 'all';
+  feedChoice.onchange();
+}
+feedChoice.onchange = () => {
+  const url = new URL('/feed/' + feedChoice.value + '.xml', location.origin);
+  const search = feedChoice.value === 'search' && PUBLIC_VIEWS.includes(currentFilter);
+  if (search) {
+    url.searchParams.set('view', currentFilter);
+    url.searchParams.set('q', searchQuery);
+  }
+  document.getElementById('feed-privacy').hidden = !search;
+  document.getElementById('feed-url').textContent = url.href;
+};
+feedChoice.onchange();
+document.getElementById('copy-feed').onclick = () =>
+  copyValue(document.getElementById('feed-url').textContent, '구독 주소를 복사했습니다.');
+document.querySelectorAll('.header-nav button').forEach(btn => {
+  const panel = document.getElementById(btn.getAttribute('aria-controls'));
+  btn.onclick = () => {
+    document.querySelectorAll('.header-panel[open]').forEach(other => {
+      if (other !== panel) other.open = false;
+    });
+    panel.open = !panel.open;
+    if (!panel.open) return;
+    if (panel.id === 'feed-guide') syncFeedChoice();
+    if (panel.id === 'sources-collapse') document.getElementById('sources-search').focus();
+    else panel.querySelector('summary').focus({preventScroll: true});
+  };
+  panel.addEventListener('toggle', () => {
+    btn.setAttribute('aria-expanded', String(panel.open));
+    if (panel.open && panel.id === 'sources-collapse') loadSources();
+  });
+});
+document.getElementById('wallet-details').addEventListener('toggle', e => {
+  if (e.target.open) loadWallet();
+});
+document.getElementById('btn-cite').onclick = copyCitation;
+document.getElementById('btn-save').onclick = () => toggleSave(currentStory?.id);
+document.getElementById('copy-search').onclick = () =>
+  copyValue(publicListUrl().href, '목록 링크를 복사했습니다.');
+
+// ── 테마 관리
+
 const THEME_KEY = 'hc_theme_mode';
 // 저장소를 차단한 브라우저에서도 목록과 테마 전환은 작동해야 한다.
 function readPreference(key) {
@@ -1604,12 +1713,12 @@ function readPreference(key) {
 let themeMode = readPreference(THEME_KEY) || 'auto';
 function initTheme() {
   applyTheme(themeMode);
-  
+
   const btn = document.getElementById('theme-btn');
   if (btn) {
     btn.onclick = toggleTheme;
   }
-  
+
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
     if (themeMode === 'auto') {
       applyTheme('auto');
@@ -1619,31 +1728,27 @@ function initTheme() {
 function applyTheme(t) {
   const root = document.documentElement;
   const btn = document.getElementById('theme-btn');
-  
+
   root.classList.remove('dark-theme', 'light-theme');
-  if (t === 'dark') {
-    root.classList.add('dark-theme');
-    if (btn) btn.textContent = '🌙';
-  } else if (t === 'light') {
-    root.classList.add('light-theme');
-    if (btn) btn.textContent = '☀️';
-  } else {
-    // auto
-    const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    if (btn) btn.textContent = '🌗';
-  }
+  const mode = ['dark', 'light'].includes(t) ? t : 'auto';
+  if (mode !== 'auto') root.classList.add(mode + '-theme');
+  btn.innerHTML = icon(mode);
+  const label = {dark:'어둡게',light:'밝게',auto:'시스템'}[mode];
+  btn.title = '테마 변경 · 현재 ' + label;
+  btn.setAttribute('aria-label', btn.title);
 }
+
 function toggleTheme() {
   const current = themeMode;
   let next = 'auto';
   if (current === 'auto') next = 'light';
   else if (current === 'light') next = 'dark';
   else next = 'auto';
-  
+
   themeMode = next;
   try { localStorage.setItem(THEME_KEY, next); } catch (_) {}
   applyTheme(next);
-  
+
   const label = next === 'auto' ? '시스템 설정' : next === 'dark' ? '어두운 테마' : '밝은 테마';
   toast(`테마를 ${label}로 설정했습니다.`);
 }
@@ -1671,36 +1776,38 @@ function newerThan(iso, ref) {
 // ── 초기화 ─────────────────────────────────────────────────────────────────
 async function init() {
   initTheme();
+  readListLocation();
   // 재방문 목록은 먼저 표시하고 항상 최신 데이터를 다시 조회한다.
   restoreStoryList();
-  // 로그인·외부 폰트·통계보다 목록이 우선. 지갑 조회는 목록 응답 뒤에 시작한다.
-  loadStoryList().finally(() => loadWallet());
+  // 인증, 통계, 외부 폰트를 기다리지 않고 목록을 가져온다.
+  loadStoryList();
   initNavigation();
   handleHashRoute();
   try {
-    cfg = await fetch('/api/config').then(r => r.json());
+    const settings = await fetch('/api/config');
+    if (!settings.ok) throw new Error('서버 설정을 불러오지 못했습니다.');
+    cfg = await settings.json();
     document.getElementById('vote-threshold').textContent = cfg?.vote_threshold || 3;
     // 설정보다 먼저 연 딥링크에도 실제 네트워크·검증 공개키를 반영한다.
     if (currentStory?.arweave_tx_id) {
       showArchiveHero(currentStory.arweave_url, currentStory.arweave_tx_id, currentStory.archived_at);
     }
-    // devnet(테스트넷)이면 실제 영속성과 카피를 일치시킨다.
-    if (!isPermanent()) {
-      const tl = document.querySelector('.tagline');
-      if (tl) tl.textContent = '출처를 확인하고 보존할 이야기에 투표하세요. 현재 테스트넷에 임시 보관됩니다.';
-    }
+    setupGuides();
+
     if (cfg.auth_mode === 'guest' || !(cfg.supabase_url && cfg.supabase_anon_key)) {
       // Supabase 미설정(서버는 SQLite 로컬 백엔드): 게스트 신원으로 투표.
       // Supabase JS CDN 이 없어도 동작해야 하므로 CDN 체크보다 먼저 분기한다.
-      await initGuestSession();
+      await initGuestSession(false);
     } else {
       await ensureSupabase();
       sb = window.supabase.createClient(cfg.supabase_url, cfg.supabase_anon_key, {
         auth: { detectSessionInUrl: true, persistSession: true },
       });
       sb.auth.onAuthStateChange((_event, s) => {
+        const changedUser = session?.user?.id !== s?.user?.id;
         session = s;
         renderAuth();
+        if (changedUser && session && currentFilter === 'mine') loadStoryList();
         if (currentStory?.id) refreshVoteStatus(currentStory.id);
       });
       const { data } = await sb.auth.getSession();
@@ -1723,71 +1830,60 @@ function initNavigation() {
     window.addEventListener('scroll', () => {
       scrollTopBtn.classList.toggle('shown', window.scrollY > 300);
     });
-    scrollTopBtn.onclick = () => window.scrollTo({ top: 0, behavior: 'smooth' });
+    scrollTopBtn.onclick = () => window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   }
   const loadMoreBtn = document.getElementById('load-more-btn');
   if (loadMoreBtn) {
-    loadMoreBtn.onclick = () => {
-      displayLimit += 15;
-      renderStoryList();
-    };
+    loadMoreBtn.onclick = loadMoreStories;
   }
 }
 
-// ── 해시 라우팅 + 특정 글 공유 ──────────────────────────────────────────────
-function handleHashRoute() {
-  const hash = window.location.hash;
-  const m = hash.match(/^#story=([\w-]+)/);
-  if (m && m[1]) {
-    // 이미 그 글을 보고 있으면(우리가 setStoryHash 로 주소만 바꾼 경우 등) 재요청 생략.
-    const cur = currentStory?.id || currentStory?.story_id;
-    if (cur === m[1]) { cancelStoryLoad(); return; }
-    loadAndShowStory(m[1]);
-    return;
-  }
-  // #story= 가 아닌 해시(홈으로 뒤로가기 등): 단, Supabase OAuth 토큰 조각(#access_token=…)은
-  // 건드리지 않는다(로그인 복귀 흐름 보호 — detectSessionInUrl 가 소비하게 둔다).
-  if (hash.indexOf('access_token') !== -1) return;
+// ── 글 열기, 브라우저 뒤로 가기와 읽던 위치 복원 ───────────────────────────
+function dismissDetail() {
   cancelStoryLoad();
-  // 열려 있던 글 카드를 닫아 주소창(홈)과 화면 상태를 일치시킨다(stale 카드 방지).
-  if (currentStory) {
-    const closingId = currentStory.id || currentStory.story_id;
-    currentStory = null;
-    document.getElementById('story-card')?.classList.add('hidden');
-    if (closingId) {
-      const listEl = document.querySelector(`.list-item[data-id="${closingId}"]`);
-      if (listEl) {
-        listEl.focus({ preventScroll: true });
-      }
-    }
+  if (!currentStory) return;
+  const id = currentStory.id || currentStory.story_id;
+  currentStory = null;
+  document.title = archiveTitle;
+  if (archivePollTimer) { clearTimeout(archivePollTimer); archivePollTimer = null; }
+  document.getElementById('story-card').classList.add('hidden');
+  const row = document.querySelector(`.list-item[data-id="${CSS.escape(id)}"]`);
+  const target = row || document.getElementById('list-card');
+  target.focus({preventScroll: true});
+  target.scrollIntoView({behavior: 'instant', block: row ? 'nearest' : 'start'});
+}
+
+function handleHashRoute() {
+  const hash = location.hash;
+  if (hash.includes('access_token')) return;
+  const m = hash.match(/^#story=([\w-]+)/);
+  if (m) {
+    if (currentStory?.id !== m[1]) loadAndShowStory(m[1]);
+  } else {
+    dismissDetail();
   }
 }
 window.addEventListener('hashchange', handleHashRoute);
-// pushState 로 바뀐 주소를 뒤로/앞으로 가기 했을 때도 해당 글을 다시 연다.
-window.addEventListener('popstate', handleHashRoute);
-
-// ✕ 닫기: 열린 글 카드를 닫고 주소창의 #story= 를 지워 화면·주소를 일치시킨다.
-// (replaceState 는 hashchange 미발화 → handleHashRoute 와 이중 처리 없음)
-function closeStoryCard() {
-  cancelStoryLoad();
-  const card = document.getElementById('story-card');
-  if (!card || card.classList.contains('hidden')) return;
-  card.classList.add('hidden');
-  const closingId = currentStory?.id || currentStory?.story_id;
-  currentStory = null;
-  if (archivePollTimer) { clearTimeout(archivePollTimer); archivePollTimer = null; }
-  if (/^#story=/.test(window.location.hash)) {
-    try { history.replaceState(null, '', window.location.pathname + window.location.search); }
-    catch (_) { window.location.hash = ''; }
-  }
-
-  if (closingId) {
-    const listEl = document.querySelector(`.list-item[data-id="${closingId}"]`);
-    if (listEl) {
-      listEl.focus({ preventScroll: true });
+window.addEventListener('popstate', () => {
+  if (!location.hash && !history.state?.personal) {
+    const prev = listKey();
+    readListLocation();
+    if (prev !== listKey()) {
+      displayLimit = 10;
+      loadStoryList();
     }
   }
+  handleHashRoute();
+});
+
+function closeStoryCard() {
+  dismissDetail();
+  if (/^#story=/.test(location.hash)) {
+    try { history.replaceState(null, '', location.pathname + location.search); }
+    catch (_) { location.hash = ''; }
+  }
 }
+
 document.addEventListener('keydown', (e) => {
   const t = e.target;  // 검색창 등 입력 중엔 네이티브 Escape(입력 지우기)와 충돌하지 않게 양보
   const isInput = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
@@ -1800,7 +1896,7 @@ document.addEventListener('keydown', (e) => {
     const searchInput = document.getElementById('story-search');
     if (searchInput) {
       searchInput.focus();
-      searchInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      searchInput.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'center' });
     }
   }
 });
@@ -1811,30 +1907,31 @@ function setStoryHash(id) {
   if (!id) return;
   const target = '#story=' + id;
   if (window.location.hash === target) return;
-  // 첫 글 열기(주소에 아직 #story= 없음): replaceState 로 '제자리 교체' → 한 번의 뒤로가기로
-  // 앱을 빠져나간다(홈에 머무른 빈 항목이 끼지 않게). 이미 다른 글을 보던 중이면 pushState 로
-  // 쌓아 뒤로/앞으로가 글 사이를 오가게 한다.
-  const fromStory = /^#story=/.test(window.location.hash);
   try {
-    if (fromStory) history.pushState(null, '', target);
-    else history.replaceState(null, '', target);
-  } catch (_) { window.location.hash = target; }
+    if (!PUBLIC_VIEWS.includes(currentFilter)) history.replaceState({personal:true}, '', location.href);
+    history.pushState({story: id}, '', target);
+  } catch (_) { location.hash = target; }
+}
+
+function storyTitle(story) {
+  const chars = Array.from((story.body || '').replace(/\s+/g, ' ').trim());
+  const title = chars.slice(0, 48).join('').trimEnd() + (chars.length > 48 ? '…' : '');
+  return (title || (story.category === 'kindness' ? '선행' : '비판')) + ' — Heart & Critique';
 }
 
 // 🔗 공유: 글별 OG 미리보기가 붙는 영속 링크(/s/<id>)를 복사하거나 네이티브 공유 시트로.
 async function shareStory() {
   const id = currentStory?.id || currentStory?.story_id;
   if (!id) { toast('공유할 글이 없습니다', 'error'); return; }
-  const url = window.location.origin + '/s/' + id;
-  const label = (currentStory?.category === 'kindness') ? '따뜻한 선행' : '인류애가 흔들리는 사건';
-  const title = label + ' — Heart & Critique';
+  const url = window.location.origin + '/s/' + encodeURIComponent(id);
+  const title = storyTitle(currentStory);
   if (navigator.share) {
     try { await navigator.share({ title, url }); return; }
     catch (e) { if (e && e.name === 'AbortError') return; /* 그 외엔 복사로 폴백 */ }
   }
   try {
     await navigator.clipboard.writeText(url);
-    toast('🔗 링크가 복사되었습니다', 'success');
+    toast('링크를 복사했습니다.', 'success');
   } catch (_) {
     window.prompt('이 링크를 복사하세요', url);
   }
@@ -2138,7 +2235,7 @@ async function makeReceipt() {
     const permalink = origin + '/s/' + id;
     const archived = !!s.arweave_tx_id;
     const qrTarget = archived ? (gatewayUrl(s.arweave_tx_id) || permalink) : permalink;
-    const qrCaption = archived ? '스캔 → Arweave 영구 원본' : '스캔 → 이 글 보기';
+    const qrCaption = archived ? '스캔 → Arweave 보존본' : '스캔 → 이 글 보기';
 
     // 폰트 로드 + QR 라이브러리 로드를 함께 대기(캔버스 한글 렌더 보장).
     // Font Loading API 가 없는 구형 브라우저는 짧게 기다려 웹폰트가 붙을 틈을 준다.
@@ -2175,8 +2272,8 @@ async function makeReceipt() {
       meta.push(['박제 / SEALED', '미박제 — 투표 진행 중']);
     }
     const footerNote = archived
-      ? '★ 이 영수증은 블록체인에 영구 박제된 기록의 사본입니다 ★'
-      : '☆ 아직 박제 전 — 공론화 투표가 모이면 Arweave 에 영구 보관됩니다 ☆';
+      ? (isPermanent() ? 'Arweave에 영구 보존한 기록의 사본입니다.' : '테스트넷에 임시로 보관한 기록의 사본입니다.')
+      : '공개 기록의 사본입니다. 아직 외부 저장소에는 보존되지 않았습니다.';
 
     const blob = await renderReceiptBlob({
       id, origin, qrTarget, qrCaption, qrMatrix,
@@ -2328,14 +2425,6 @@ async function loadSources() {
   }
 }
 
-document.getElementById('sources-open').addEventListener('click', () => {
-  document.getElementById('sources-collapse').open = true;
-  scrollFocus(document.getElementById('sources-search'));
-});
-document.getElementById('sources-collapse').addEventListener('toggle', event => {
-  document.getElementById('sources-open').setAttribute('aria-expanded', String(event.target.open));
-  if (event.target.open) loadSources();
-});
 document.getElementById('sources-refresh').addEventListener('click', loadSources);
 document.getElementById('sources-search').addEventListener('input', renderSources);
 document.querySelectorAll('[data-source-filter]').forEach(button => {
@@ -2513,7 +2602,7 @@ function renderTransparency(snap) {
       </div>
       <div class="tp-note">에이전트 공개키: <span style="font-family:var(--font-mono)">${pubKey}</span>
         · 글마다 <span style="font-family:var(--font-mono)">/api/verify/{id}</span> 로 서버 교차검증,
-        박제된 글 상세의 '🔐 박제 무결성 검증'으로 브라우저 독립 검증이 가능합니다.</div>
+        박제된 글 상세의 '보존본 서명과 본문 검증'으로 브라우저 독립 검증이 가능합니다.</div>
       <details class="tp-weights">
         <summary>점수 가중치 전체 보기 (우선순위·표시 전용 — 박제 결정에 미주입)</summary>
         <div class="tp-note">${e_((snap.scoring || {}).note || '')}</div>
@@ -2531,6 +2620,7 @@ function renderTransparency(snap) {
 
 // ── 박제 비용 · 지갑 잔액 · 후원 주소 (실시간, network-aware) ─────────────────
 async function loadWallet() {
+  if (!document.getElementById('wallet-details').open || cfg?.demo) return;
   const box = document.getElementById('wallet-box');
   if (!box) return;
   try {
@@ -2688,30 +2778,30 @@ function renderTimeseries(data) {
     const rect = svg.getBoundingClientRect();
     const svgW = svg.viewBox.baseVal.width || 600;
     const xInSvg = (clientX - rect.left) * (svgW / rect.width);
-    
+
     let idx = Math.round((xInSvg - P) / xStep);
     idx = Math.max(0, Math.min(n - 1, idx));
-    
+
     const d = data[idx];
     const xPos = P + idx * xStep;
-    
+
     guide.setAttribute('x1', xPos);
     guide.setAttribute('x2', xPos);
     guide.style.display = 'block';
-    
+
     tooltip.innerHTML = `
       <div class="chart-tooltip-date">${d.date}</div>
       <div class="chart-tooltip-row"><span class="chart-tooltip-label">📜 신규</span><span class="chart-tooltip-val">${d.stories}</span></div>
       <div class="chart-tooltip-row"><span class="chart-tooltip-label">🗄 박제</span><span class="chart-tooltip-val">${d.archives}</span></div>
       <div class="chart-tooltip-row"><span class="chart-tooltip-label">🚨 삭제</span><span class="chart-tooltip-val">${d.deletions}</span></div>
     `;
-    
+
     const svgRect = svg.getBoundingClientRect();
     const sectionRect = svg.parentElement.getBoundingClientRect();
     const xOffset = svgRect.left - sectionRect.left;
     const yOffset = svgRect.top - sectionRect.top;
     const xPosPct = (xPos / svgW) * svgRect.width;
-    
+
     tooltip.style.left = `${xOffset + xPosPct}px`;
     tooltip.style.top = `${yOffset}px`;
     tooltip.classList.add('shown');
@@ -2737,7 +2827,7 @@ function renderTimeseries(data) {
 // 대상 컨테이너는 마크업의 tabindex=-1 로 프로그램적 포커스만 허용.
 function scrollFocus(el) {
   if (!el) return;
-  el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  el.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
   el.focus({ preventScroll: true });
 }
 
@@ -2749,6 +2839,7 @@ document.querySelectorAll('.stat-tile').forEach(tile => {
     if (chip) {
       chip.click();
       scrollFocus(document.getElementById('list-card'));
+  toast('새 글 표시를 읽음으로 바꿨습니다.');
     }
   };
 });
@@ -2790,12 +2881,14 @@ function ensureSupabase() {
 // 게스트 신원(로컬 모드): 서버가 HMAC 서명한 토큰을 localStorage 에 보관·재사용한다.
 // Supabase 세션과 같은 모양(access_token/user)으로 만들어 기존 투표 경로를 그대로 탄다.
 const GUEST_TOKEN_KEY = 'hc_guest_token_v1';
-async function initGuestSession() {
+async function initGuestSession(issue = true) {
   guestMode = true;
   let token = null;
   try { token = localStorage.getItem(GUEST_TOKEN_KEY); } catch (_) {}
   const parts = (token || '').split('.');
   if (!token || parts.length !== 3) {
+    // 읽기와 저장에는 게스트 토큰도 필요 없다. 첫 투표 시에만 발급한다.
+    if (!issue) return;
     const r = await fetch('/api/auth/guest', { method: 'POST' });
     if (!r.ok) throw new Error(`게스트 신원 발급 실패 (HTTP ${r.status})`);
     const d = await r.json();
@@ -2830,13 +2923,13 @@ function renderAuth() {
         </span>`;
       updateMineChip(true);
     } else {
-      area.innerHTML = '<span class="muted text-sm">게스트 모드</span>';
+      area.innerHTML = '<span class="muted text-sm guest-label">게스트</span>';
       updateMineChip(false);
     }
     return;
   }
   if (!sb) {
-    area.innerHTML = '<span class="muted text-sm">Supabase 미설정</span>';
+    area.innerHTML = '<span class="muted text-sm">읽기 모드</span>';
     return;
   }
   if (session?.user) {
@@ -2868,7 +2961,7 @@ function updateMineChip(loggedIn) {
   if (!chip) return;
   chip.classList.toggle('hidden', !loggedIn);
   if (loggedIn) {
-    if (myVotedIds === null) loadMyVotes();
+    if (!cfg?.archive_search && myVotedIds === null) loadMyVotes();
   } else {
     myVotedIds = null;
     if (currentFilter === 'mine') {
@@ -2885,6 +2978,7 @@ async function loadMyVotes() {
     });
     if (guestMode && r.status === 401) {
       await renewGuestSession();
+      myVotedIds = new Set();  // 재발급 직후 renderAuth의 중복 요청 방지
       renderAuth();
       r = await fetch('/api/my/votes', {
         headers: { Authorization: `Bearer ${session.access_token}` },
@@ -2893,7 +2987,7 @@ async function loadMyVotes() {
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const d = await r.json();
     myVotedIds = new Set(d.story_ids || []);
-    if (currentFilter === 'mine') renderStoryList();
+    if (currentFilter === 'mine' && !cfg?.archive_search) renderStoryList();
   } catch (e) {
     console.error('[my votes]', e);
     myVotedIds = myVotedIds || new Set();   // 실패해도 필터가 죽지 않게 빈 Set
@@ -2949,43 +3043,32 @@ document.getElementById('btn-close-story').onclick = closeStoryCard;
 function showStory(s) {
   cancelStoryLoad();
   currentStory = s;
+  document.title = storyTitle(s);
   setStoryHash(s.id || s.story_id);   // 주소창을 이 글로 → 공유·새로고침·뒤로가기 가능
   if (archivePollTimer) { clearTimeout(archivePollTimer); archivePollTimer = null; }
 
   const card = document.getElementById('story-card');
   card.classList.remove('hidden');
-  
-  const inner = card.querySelector('.card');
-  inner.classList.remove('is-kindness','is-critique','story-flash-deleted');
-  inner.classList.add(s.category === 'kindness' ? 'is-kindness' : 'is-critique');
 
-  // 출처 삭제 감지 시 붉은색 강렬한 플래시 효과 적용
-  if (s.deleted_count && s.deleted_count > 0) {
-    inner.classList.add('story-flash-deleted');
-  }
-
-  inner.style.animation = 'none';
-  void inner.offsetWidth;
-  inner.style.animation = '';
+  updateSaveButton(document.getElementById('btn-save'), s.id);
 
   const badge = document.getElementById('story-badge');
-  badge.textContent = s.category === 'kindness' ? '따뜻한 선행' : '인류애가 흔들리는 사건';
+  badge.textContent = s.category === 'kindness' ? '선행' : '비판';
   badge.className = 'badge ' + (s.category === 'kindness' ? 'badge-kindness' : 'badge-critique');
 
-  document.getElementById('story-time').textContent = s.created_at ? formatRelative(s.created_at) : '';
-  
+  document.getElementById('story-time').textContent = s.created_at ? formatAbsolute(s.created_at).slice(0, 16) : '';
+
   const sbEl = document.getElementById('story-body');
-  sbEl.classList.toggle('no-dropcap', !leadsWithLetter(s.body));
-  
+
   // 전문은 한 번에 표시한다. textContent로 줄바꿈을 보존하고 HTML은 실행하지 않는다.
   sbEl.textContent = s.body || '';
 
-  // 시적 오버레이 및 휘발성 연출
+  // 해설과 휘발성 지수
   const poeticOverlay = document.getElementById('poetic-overlay');
   const poeticText = document.getElementById('poetic-reason-text');
   const voltFill = document.getElementById('volatility-bar-fill');
   const voltVal = document.getElementById('volatility-val');
-  const bgNoise = document.getElementById('story-bg-noise');
+  poeticOverlay.open = false;
 
   if (s.poetic_reason) {
     poeticText.textContent = s.poetic_reason;
@@ -2993,29 +3076,10 @@ function showStory(s) {
     voltFill.style.width = (voltScore * 10) + '%';
     voltVal.textContent = `${voltScore}/10`;
     document.getElementById('volatility-bar').setAttribute('aria-valuenow', voltScore);
-    
-    // 배경에 흘러가는 날것의 텍스트 노이즈 배치
-    let noiseContent = '';
-    if (s.citations && s.citations.length) {
-      const citeStr = s.citations.map(c => c.title || c.uri).join('   |   ');
-      const repeatedStr = (citeStr + '   |   ').repeat(8);
-      noiseContent = `
-        <div class="noise-row">${escHtml(repeatedStr)}</div>
-        <div class="noise-row">${escHtml(repeatedStr)}</div>
-      `;
-    } else {
-      const bodyStr = (s.body || '').split('.').join('   |   ');
-      const repeatedStr = (bodyStr + '   |   ').repeat(4);
-      noiseContent = `
-        <div class="noise-row">${escHtml(repeatedStr)}</div>
-        <div class="noise-row">${escHtml(repeatedStr)}</div>
-      `;
-    }
-    bgNoise.innerHTML = noiseContent;
+
     poeticOverlay.classList.remove('hidden');
   } else {
     poeticOverlay.classList.add('hidden');
-    bgNoise.innerHTML = '';
     document.getElementById('volatility-bar').setAttribute('aria-valuenow', '0');
   }
 
@@ -3030,7 +3094,7 @@ function showStory(s) {
     citSection.classList.add('hidden');
   }
 
-  // 박제 상태 분기
+  // 보존 상태에 따라 투표 또는 서명 검증 표시
   if (s.arweave_tx_id) {
     showArchiveHero(s.arweave_url, s.arweave_tx_id, s.archived_at);
     document.getElementById('vote-section').classList.add('hidden');
@@ -3059,9 +3123,8 @@ function renderCaptureOrigin(s) {
     ? formatAbsolute(s.captured_hard_deleted_at) + ' 원본 삭제 확인 · ' : '';
   const dom = s.origin_captured_url ? extractDomain(s.origin_captured_url) : '';
   document.getElementById('capture-alert-detail').textContent =
-    `${when}${dom ? dom + '에 ' : ''}올라왔던 원본이 사라지기 전에 미리 캡처해 두었다가, ` +
-    '삭제가 확인된 뒤 개인정보 검사를 거쳐 익명 재작성으로 복원했습니다. ' +
-    "검색만으로는 잡을 수 없는 '이미 사라진 글'입니다.";
+    (dom ? `${dom} · ` : '') + when + '보관한 원문을 익명으로 다시 쓴 공개 기록입니다. 원문과 이미지는 공개하지 않습니다.';
+
   // 아카이브 가치(캡처 시 잰 결정적 점수, 012 승계) — '왜 이 글이 남을 가치가 있는가'.
   // 표시 전용(박제 결정·임계값 미주입). 점수 없는 글(012 미적용·구 캡처)은 줄 자체를 숨긴다.
   const valEl = document.getElementById('capture-alert-value');
@@ -3085,14 +3148,12 @@ function renderCaptureOrigin(s) {
 function makeCitation(c) {
   const wrapper = document.createElement('div');
   wrapper.className = 'cit-wrapper';
-  
+
   const domain = extractDomain(c.uri);
-  const status = c.track_status || 'unchecked';
-  const statusBadge = c.track_untrackable
-    ? renderUntrackableBadge(c.track_http_code, c.track_reason)
-    : renderStatusBadge(status, c.track_reason);
-    
-  const deletedCls = (status === 'deleted' && !c.track_untrackable) ? ' is-deleted' : '';
+  const statusBadge = renderStatusBadge(c);
+  const checked = c.track_last_checked
+    ? `<span class="cit-checked">최근 확인 · ${formatAbsolute(c.track_last_checked)}</span>` : '';
+
   const panelId = 'cit-panel-' + Math.random().toString(36).substring(2, 11);
 
   // 콘텐츠 지문(투명성): 첫 생존 확인 시점 본문의 sha256. 원문을 재공개하지 않고도
@@ -3100,34 +3161,38 @@ function makeCitation(c) {
   const fpRows = c.content_fingerprint ? `
         <div class="cit-log-row"><span class="cit-log-label" title="첫 생존 확인 시점 본문(가시 텍스트)의 sha256 지문 — 원문을 재공개하지 않고도 그 시각에 그 내용이 존재했음을 대조할 수 있습니다">콘텐츠 지문 🛈</span><span class="cit-log-val" title="${escHtml(c.content_fingerprint)}">${escHtml(String(c.content_fingerprint).slice(0, 16))}…</span></div>
         <div class="cit-log-row"><span class="cit-log-label">지문 채취</span><span class="cit-log-val">${c.fingerprint_at ? formatAbsolute(c.fingerprint_at) : '-'}</span></div>` : '';
-  
+
   wrapper.innerHTML = `
     <div class="cit-item">
-      <a href="${safeUrl(c.uri)}" target="_blank" rel="noopener noreferrer" class="cit-main-link${deletedCls}">
-        <img class="cit-favicon" src="https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=32"
-             alt="" loading="lazy" onerror="this.style.visibility='hidden'">
+      <a href="${escHtml(safeUrl(c.uri))}" target="_blank" rel="noopener noreferrer" class="cit-main-link">
+
         <div class="cit-content">
           <div class="cit-title">${escHtml(c.title || c.uri)}</div>
-          <div class="cit-domain">${escHtml(domain)}${statusBadge}</div>
+          <div class="cit-domain">${escHtml(domain)}${statusBadge}${checked}</div>
         </div>
         <span class="cit-arrow">↗</span>
       </a>
-      <button class="cit-log-toggle" title="검사 이력 보기" aria-label="검사 이력 보기" aria-expanded="false" aria-controls="${panelId}">📋</button>
+      <button class="cit-log-toggle" title="출처 검사 기록" aria-label="출처 검사 기록" aria-expanded="false" aria-controls="${panelId}">기록</button>
     </div>
     <div id="${panelId}" class="cit-log-panel hidden">
-      <div class="cit-log-title">📖 검사 상세 기록</div>
+      <div class="cit-log-title">출처 검사 기록</div>
       <div class="cit-log-grid">
-        <div class="cit-log-row"><span class="cit-log-label">최초 발견</span><span class="cit-log-val">${c.track_first_seen ? formatAbsolute(c.track_first_seen) : '⏳'}</span></div>
-        <div class="cit-log-row"><span class="cit-log-label">최근 검사</span><span class="cit-log-val">${c.track_last_checked ? formatAbsolute(c.track_last_checked) : '⏳'}</span></div>
+        <div class="cit-log-row"><span class="cit-log-label">최초 발견</span><span class="cit-log-val">${c.track_first_seen ? formatAbsolute(c.track_first_seen) : '확인 전'}</span></div>
+        <div class="cit-log-row"><span class="cit-log-label">최근 검사</span><span class="cit-log-val">${c.track_last_checked ? formatAbsolute(c.track_last_checked) : '확인 전'}</span></div>
         <div class="cit-log-row"><span class="cit-log-label">검사 횟수</span><span class="cit-log-val">${c.track_check_count || 0}회</span></div>
         <div class="cit-log-row"><span class="cit-log-label">오류 누적</span><span class="cit-log-val">${c.track_error_count || 0}회</span></div>
         <div class="cit-log-row"><span class="cit-log-label">상태 코드</span><span class="cit-log-val">${c.track_http_code || '-'}</span></div>
-        <div class="cit-log-row"><span class="cit-log-label">다음 검사</span><span class="cit-log-val">${c.track_next_check_at ? formatFutureRelative(c.track_next_check_at) : '⏳'}</span></div>${fpRows}
+        <div class="cit-log-row"><span class="cit-log-label">다음 검사</span><span class="cit-log-val">${c.track_next_check_at ? formatFutureRelative(c.track_next_check_at) : '확인 전'}</span></div>${fpRows}
       </div>
     </div>
   `;
 
-  attachArchiveSnapshot(wrapper.querySelector('.cit-main-link'), c, status);
+  const source = wrapper.querySelector('.cit-main-link');
+  if (source.getAttribute('href') === '#') {
+    source.removeAttribute('href');
+    source.querySelector('.cit-arrow').hidden = true;
+  }
+  attachArchiveSnapshot(wrapper, c);
 
   const toggle = wrapper.querySelector('.cit-log-toggle');
   const panel = wrapper.querySelector('.cit-log-panel');
@@ -3136,78 +3201,56 @@ function makeCitation(c) {
     e.stopPropagation();
     const hidden = panel.classList.toggle('hidden');
     toggle.classList.toggle('active', !hidden);
-    toggle.textContent = hidden ? '📋' : '📖';
+    toggle.textContent = hidden ? '기록' : '닫기';
+    toggle.setAttribute('aria-label', hidden ? '출처 검사 기록' : '출처 검사 기록 닫기');
     toggle.setAttribute('aria-expanded', !hidden);
   };
 
   return wrapper;
 }
 
-// 원본이 사라져도 남는 Wayback(Internet Archive) 스냅샷 링크. cit-item 은 통째로 앵커라
-// 중첩 앵커(invalid) 대신 .cit-domain 에 별도 핸들러 칩을 붙여, 부모 앵커의 원본 이동과
-// 충돌하지 않게 클릭/엔터에서 stopPropagation 후 새 탭으로 스냅샷을 연다.
-function attachArchiveSnapshot(a, c, status) {
-  const url = c.archive_url;
-  // 백엔드는 wayback success 일 때만 archive_url 을 내려준다. 형식도 확인(안전).
-  if (!url || !/^https:\/\/web\.archive\.org\//.test(url)) return;
-  const dom = a.querySelector('.cit-domain');
-  if (!dom) return;
-  const rescued = status === 'deleted';
-  const chip = document.createElement('span');
-  chip.className = 'cit-archive' + (rescued ? ' is-rescued' : '');
-  chip.setAttribute('role', 'link');
-  chip.tabIndex = 0;
-  chip.title = rescued
-    ? '원본은 삭제됐지만 Internet Archive 스냅샷은 남아 있습니다 — 삭제 전 원본 보기'
-    : 'Internet Archive 스냅샷 (원본 삭제 대비 보존본)';
-  chip.textContent = rescued ? '📦 삭제 전 스냅샷' : '📦 스냅샷';
-  const open = (e) => {
-    e.preventDefault(); e.stopPropagation();
-    window.open(url, '_blank', 'noopener,noreferrer');
-  };
-  chip.addEventListener('click', open);
-  chip.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') open(e); });
-  dom.appendChild(document.createTextNode(' '));
-  dom.appendChild(chip);
+// 원본과 스냅샷을 각각 키보드로 열 수 있는 별개의 링크로 제공한다.
+function attachArchiveSnapshot(wrapper, c) {
+  const url = safeUrl(c.archive_url);
+  if (!url.startsWith('https://web.archive.org/')) return;
+  const archived = document.createElement('a');
+  archived.className = 'cit-archive' + (c.track_status === 'deleted' ? ' is-rescued' : '');
+  archived.href = url;
+  archived.target = '_blank';
+  archived.rel = 'noopener noreferrer';
+  archived.textContent = 'Internet Archive 보관본 열기 ↗';
+  wrapper.querySelector('.cit-item').after(archived);
 }
 
-// 봇 차단/안티봇 챌린지로 페이지를 못 읽어 삭제 추적이 불가능한 출처(서버 track_untrackable 기준).
-// FM코리아처럼 200 으로 '보안 시스템' 챌린지 페이지를 주는 곳은 살아있음/삭제됨을 구분할 수 없다.
-function renderUntrackableBadge(httpCode, reason) {
-  const why = '이 사이트는 자동 접근을 차단(봇 차단·보안 페이지)해 글 삭제 여부를 추적할 수 없습니다.'
-    + (httpCode ? ` (HTTP ${httpCode})` : '');
-  return ` <span class="cit-status cit-status-untrackable" title="${escHtml(why)}">🚫 삭제 추적 불가</span>`;
-}
-
-function renderStatusBadge(status, reason) {
-  const t = reason ? ` title="${escHtml(reason)}"` : '';
-  switch (status) {
-    case 'deleted':   return ` <span class="cit-status cit-status-deleted"${t}>❌ 삭제됨</span>`;
-    case 'blocked':   return ` <span class="cit-status cit-status-blocked"${t}>⛔ 차단됨</span>`;
-    case 'error':     return ` <span class="cit-status cit-status-error"${t}>⚠ 오류</span>`;
-    case 'unchecked': return ' <span class="cit-status cit-status-unchecked">⏳ 확인 중</span>';
-    case 'live':
-    default:          return '';
+// HTTP 코드를 관측한 경우와 본문 추정 신호를 구분한다.
+function citationLabel(c) {
+  if (currentStory?.tracking_unavailable) return '상태 조회 실패';
+  if (c.track_untrackable) return '확인 불가';
+  if (c.track_status === 'deleted') {
+    if ([404, 410].includes(c.track_http_code) && c.fingerprint_at) return '열리던 출처가 사라짐';
+    return '삭제 신호';
   }
+  return {live: '접속 확인', blocked: '접근 제한', error: '검사 오류'}[c.track_status] || '확인 전';
+}
+
+function renderStatusBadge(c) {
+  const label = citationLabel(c);
+  const status = c.track_untrackable ? 'untrackable' : c.track_status || 'unchecked';
+  const title = c.track_untrackable ? '자동 접근이 제한되어 삭제 여부를 확인할 수 없습니다.' : c.track_reason;
+  return ` <span class="cit-status cit-status-${escHtml(status)}" title="${escHtml(title)}">${label}</span>`;
 }
 
 function renderDeletionAlert(deletedCount, blockedCount) {
   const el = document.getElementById('deletion-alert');
-  if (deletedCount > 0) {
-    el.classList.remove('hidden');
-    document.getElementById('deletion-alert-title').textContent =
-      `${deletedCount}개 출처가 삭제되었습니다`;
-    document.getElementById('deletion-alert-detail').textContent =
-      '이 사연의 흔적이 지워지고 있습니다. 사라지기 전에 박제할 가치가 큽니다.';
-  } else if (blockedCount > 0) {
-    el.classList.remove('hidden');
-    document.getElementById('deletion-alert-title').textContent =
-      `${blockedCount}개 출처가 차단되었습니다`;
-    document.getElementById('deletion-alert-detail').textContent =
-      '로그인·차단 등으로 접근할 수 없습니다.';
-  } else {
-    el.classList.add('hidden');
-  }
+  el.classList.toggle('hidden', !deletedCount && !blockedCount);
+  if (!deletedCount && !blockedCount) return;
+  const confirmed = currentStory?.witnessed_deleted_count || 0;
+  document.getElementById('deletion-alert-title').textContent = deletedCount
+    ? `출처 ${deletedCount}곳에서 삭제 신호를 감지했습니다.`
+    : `출처 ${blockedCount}곳에 접근할 수 없습니다.`;
+  document.getElementById('deletion-alert-detail').textContent = confirmed
+    ? `이전에 열리던 ${confirmed}곳이 최근 검사에서 404 또는 410으로 응답했습니다. 원인은 확인할 수 없습니다.`
+    : '로그인 제한이나 페이지 변경 등으로 원문이 보이지 않을 수 있습니다. 검사 기록을 함께 확인하세요.';
 }
 
 async function recheckCurrent() {
@@ -3220,7 +3263,7 @@ async function recheckCurrent() {
   btn.innerHTML = '<span class="spin" aria-hidden="true"></span> 재검사 중';
   try {
     const r = await fetch(`/api/recheck/${storyId}`, { method: 'POST' });
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    if (!r.ok) throw new Error((await r.json()).detail || `HTTP ${r.status}`);
     const data = await r.json();
     loadStoryList();
     loadStats();
@@ -3229,6 +3272,7 @@ async function recheckCurrent() {
     if (!sr.ok) throw new Error(`HTTP ${sr.status}`);
     const s = await sr.json();
     if (currentStory?.id !== storyId) return;
+    refreshVoteStatus(storyId);
     toast(`출처 ${data.checked}개 재검사 완료`, 'success');
     currentStory = s;
     redrawCitations(s.citations || [], s.deleted_count || 0, s.blocked_count || 0);
@@ -3270,7 +3314,7 @@ async function refreshVoteStatus(storyId) {
     // 인증 전 조회가 늦게 돌아와 로그인 후의 투표 여부를 덮어쓰지 않게 한다.
     if (!isCurrentRequest()) return;
     renderVoteArea(storyId, data);
-    if (data.vote_count >= data.threshold && !currentStory?.arweave_tx_id) {
+    if (cfg && !cfg.ephemeral_signing_key && data.vote_count >= data.threshold && !currentStory?.arweave_tx_id) {
       pollForArchive(storyId);
     }
   } catch (e) {
@@ -3305,8 +3349,9 @@ function renderVoteArea(storyId, data) {
   const banner = document.getElementById('urgency-banner');
   if (data.urgency && data.urgency !== 'normal' && data.urgency_reason) {
     banner.className = `urgency-banner urgency-${data.urgency}`;
-    banner.innerHTML = `<span>${escHtml(data.urgency_reason)}</span>` +
-      `<span class="uo">임계값 ${data.default_threshold || 3}→${data.threshold}표</span>`;
+    const reason = data.urgency === 'high' ? '이전에 열리던 출처가 404 또는 410으로 응답했습니다.' : '이전에 열리던 출처에 접근이 제한됐습니다.';
+    banner.innerHTML = `<span>${reason}</span>` +
+      `<span class="uo">보존 기준 ${Number(data.default_threshold || 3)} → ${Number(data.threshold)}표</span>`;
     banner.classList.remove('hidden');
   } else {
     banner.classList.add('hidden');
@@ -3316,10 +3361,12 @@ function renderVoteArea(storyId, data) {
   // 결단 전에 알린다 — devnet 은 영구가 아님을 숨기지 않는다.
   const explain = document.getElementById('vote-explain');
   if (explain) {
-    explain.innerHTML = (isPermanent()
-      ? `투표가 <strong>${data.threshold}표</strong>에 도달하면 본문·투표 기록·출처 생존 증거가 함께 서명되어 Arweave에 <strong>영구 박제</strong>됩니다. 원본이 삭제되어도 이 기록은 남습니다.`
-      : `투표가 <strong>${data.threshold}표</strong>에 도달하면 본문·투표 기록·출처 생존 증거가 함께 서명되어 Arweave 테스트넷(devnet)에 박제됩니다. 테스트 모드라 약 60일 뒤 삭제됩니다.`)
-      + ' 투표 기록(계정 ID)은 박제 번들에 공개 포함됩니다.';
+    explain.textContent = cfg?.demo
+      ? '체험용 투표입니다. 이 서버의 메모리에만 남으며 외부에 전송되지 않습니다.'
+      : cfg?.ephemeral_signing_key
+        ? '현재는 투표만 기록합니다. 서버에 고정 서명 키가 설정되면 보존 기준에 도달한 글과 투표 계정 ID가 공개될 수 있습니다.'
+        : `${data.threshold}표가 모이면 글과 출처 확인 기록, 투표한 계정의 ID가 ${isPermanent()
+          ? 'Arweave에 공개되어 영구 보존됩니다.' : '테스트넷에 공개되어 약 60일간 임시 보관됩니다.'}`;
   }
 
   if (currentStory?.arweave_tx_id) {
@@ -3328,8 +3375,8 @@ function renderVoteArea(storyId, data) {
   }
 
   btn.removeAttribute('aria-busy');
-  if (data.vote_count >= data.threshold) {
-    btn.innerHTML = '<span class="spin" aria-hidden="true"></span> Arweave 박제 진행 중…';
+  if (!cfg?.ephemeral_signing_key && data.vote_count >= data.threshold) {
+    btn.innerHTML = '<span class="spin" aria-hidden="true"></span> 보존 처리 중…';
     btn.setAttribute('aria-busy', 'true');
     btn.className = 'btn-vote btn-sm';
     btn.disabled = true;
@@ -3338,12 +3385,13 @@ function renderVoteArea(storyId, data) {
     btn.className = 'btn-voted btn-sm';
     btn.disabled = true;
   } else if (!session) {
-    btn.textContent = guestMode ? '↻ 게스트 신원 준비하고 투표하기' : '🔑 로그인하고 투표하기';
+    btn.textContent = guestMode ? '게스트로 보존에 투표' : '로그인하고 투표하기';
+    btn.disabled = !guestMode && !sb;
     btn.className = 'btn-vote btn-sm';
-    btn.disabled = false;
-    btn.onclick = () => signInWithGoogle();
+    btn.onclick = guestMode ? () => castVote(storyId) : signInWithGoogle;
+
   } else {
-    btn.textContent = '👍 공론화 찬성 투표';
+    btn.textContent = '이 글 보존에 투표';
     btn.className = 'btn-vote btn-sm';
     btn.disabled = false;
     btn.onclick = () => castVote(storyId);
@@ -3351,7 +3399,7 @@ function renderVoteArea(storyId, data) {
 }
 
 async function castVote(storyId) {
-  if (!session?.access_token) return;
+  if (!guestMode && !session?.access_token) return;
   const btn = document.getElementById('btn-vote');
   const orig = btn.innerHTML;
   btn.disabled = true;
@@ -3360,6 +3408,11 @@ async function castVote(storyId) {
   setStatus('vote-status', '');
 
   try {
+    if (guestMode && !session?.access_token) {
+      await initGuestSession();
+      renderAuth();
+      if (currentStory?.id !== storyId) return;
+    }
     let resp = await fetch(`/api/vote/${storyId}`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${session.access_token}` },
@@ -3376,18 +3429,19 @@ async function castVote(storyId) {
     const data = await resp.json();
     if (!resp.ok) throw new Error(data.detail || `HTTP ${resp.status}`);
 
-    toast(`👍 투표 완료 · ${data.vote_count}/${data.threshold}`, 'success');
+    toast(`투표 완료 · ${data.vote_count}/${data.threshold}`, 'success');
     if (myVotedIds) myVotedIds.add(storyId);   // '내 투표' 필터 즉시 반영
 
-    if (data.vote_count >= data.threshold) {
-      toast('🗄 임계값 도달! Arweave 박제 진행 중...', 'archive');
+    if (!cfg?.ephemeral_signing_key && data.vote_count >= data.threshold) {
+      toast('기준 투표 수에 도달했습니다. 보존 처리 중입니다.', 'archive');
       pollForArchive(storyId);
     }
 
-    await refreshVoteStatus(storyId);
+    if (currentStory?.id === storyId) await refreshVoteStatus(storyId);
     loadStoryList();
     loadStats();
   } catch (e) {
+    if (currentStory?.id !== storyId) return;
     setStatus('vote-status', '실패: ' + e.message, 'err');
     toast('투표 실패: ' + e.message, 'error');
     btn.removeAttribute('aria-busy');
@@ -3456,16 +3510,16 @@ function showArchiveHero(url, txId, archivedAt) {
   const link = safeUrl(gatewayUrl(txId) || url || '');
   hero.href = link;
   document.getElementById('archive-lbl').textContent =
-    permanent ? 'Arweave 영구 박제됨' : 'Arweave 박제됨 (devnet · 임시)';
+    permanent ? 'Arweave 영구 박제됨' : '테스트넷 보존본';
   document.getElementById('archive-tx').textContent = txId;
   document.getElementById('archive-ts').textContent =
-    archivedAt ? formatRelative(archivedAt) + ' 박제' : (permanent ? '영구 보관' : '임시 보관');
+    archivedAt ? formatAbsolute(archivedAt).slice(0, 10) + ' 보존' : (permanent ? '영구 보관' : '임시 보관');
   const warn = document.getElementById('archive-warn');
   if (permanent) {
     warn.classList.add('hidden');
     warn.textContent = '';
   } else {
-    warn.textContent = '⚠️ 테스트넷(devnet) 박제 — 약 60일 후 삭제되며 영구 보관이 아닙니다. 진짜 영구 박제는 mainnet 설정이 필요합니다.';
+    warn.textContent = '테스트넷에 약 60일 동안 보관됩니다. 기간이 지나면 링크가 열리지 않을 수 있습니다.';
     warn.classList.remove('hidden');
   }
   hero.classList.remove('hidden');
@@ -3505,14 +3559,14 @@ function showVerifyCard(txId, arweaveUrl) {
 function appendStep(text, status = 'busy') {
   const el = document.createElement('div');
   el.className = `verify-step ${status}`;
-  el.innerHTML = `<span class="icon">${status === 'ok' ? '✅' : status === 'err' ? '❌' : '⏳'}</span><span>${escHtml(text)}</span>`;
+  el.innerHTML = `<span class="icon">${status === 'ok' ? '✅' : status === 'err' ? '❌' : '…'}</span><span>${escHtml(text)}</span>`;
   document.getElementById('verify-steps').appendChild(el);
   return el;
 }
 
 function updateStep(el, text, status) {
   el.className = `verify-step ${status}`;
-  el.innerHTML = `<span class="icon">${status === 'ok' ? '✅' : status === 'err' ? '❌' : '⏳'}</span><span>${escHtml(text)}</span>`;
+  el.innerHTML = `<span class="icon">${status === 'ok' ? '✅' : status === 'err' ? '❌' : '…'}</span><span>${escHtml(text)}</span>`;
 }
 
 // Python json.dumps(obj, sort_keys=True, ensure_ascii=False) 와 정확히 같은 출력
@@ -3697,8 +3751,15 @@ async function runVerification(txId, arweaveUrl) {
 // ── 목록 ───────────────────────────────────────────────────────────────────
 const STORY_LIST_CACHE_KEY = 'hc_story_list_v1';
 const STORY_LIST_CACHE_TTL = 60 * 1000;
+const PAGE_SIZE = 25;
+let listController = null;
+let loadedKey = null;
+let listTag = null;
+let totalCount = null;
+let nextOffset = 0;
 
 function restoreStoryList() {
+  if (!isHomeList()) return;
   try {
     const saved = JSON.parse(sessionStorage.getItem(STORY_LIST_CACHE_KEY));
     const age = Date.now() - saved?.savedAt;
@@ -3706,95 +3767,207 @@ function restoreStoryList() {
         || !Array.isArray(saved?.stories) || saved.stories.length > 100
         || !saved.stories.every(s => s && typeof s.id === 'string' && typeof s.body === 'string')) return;
     allStories = saved.stories;
-    loadedQuery = '';
+    loadedKey = listKey();
+    totalCount = Number.isInteger(saved.total) ? saved.total : null;
+    nextOffset = allStories.length;
     renderStoryList();
     updateBadges();
-  } catch (_) { /* 저장소 차단·구버전 데이터는 일반 네트워크 조회로 폴백 */ }
+  } catch (_) { /* 저장소 차단이나 구버전 데이터는 네트워크 조회로 복구한다. */ }
 }
 
-function cacheStoryList(stories) {
+function cacheStoryList() {
+  // 공개 첫 페이지만 잠시 보관한다. 검색 결과와 개인 목록은 캐시하지 않는다.
+  if (!isHomeList() || allStories.length > 100) return;
   try {
-    // 공개 목록만 이 탭에 잠시 보관. 검색 결과·인증·개인별 투표 여부는 캐시하지 않는다.
-    sessionStorage.setItem(STORY_LIST_CACHE_KEY, JSON.stringify({ savedAt: Date.now(), stories }));
-  } catch (_) { /* 용량 부족·저장소 차단이 목록 표시를 막지 않게 한다. */ }
+    sessionStorage.setItem(STORY_LIST_CACHE_KEY,
+      JSON.stringify({savedAt: Date.now(), stories: allStories, total: totalCount}));
+  } catch (_) {}
 }
 
-let listController = null;
-let loadedQuery = null;
-let listTag = null;
-async function loadStoryList({ background = false } = {}) {
-  // 주기 갱신은 사용자가 시작한 요청에 양보하고, 새 검색은 이전 전송을 중지한다.
-  if (background && listController) return;
+function storyQuery(offset, limit) {
+  const params = new URLSearchParams({limit: String(limit)});
+  if (searchQuery) params.set('q', searchQuery);
+  if (currentFilter !== 'all') params.set('view', currentFilter);
+  if (sortMode !== 'newest') params.set('sort', sortMode);
+  if (offset) params.set('offset', String(offset));
+  return '/api/stories?' + params;
+}
+
+async function requestPage(offset, signal, size = PAGE_SIZE) {
+  if (currentFilter === 'saved') {
+    if (!savedIds.size) return {ok: true, json: async () => []};
+    return fetch('/api/stories/lookup', {
+      method: 'POST', signal, headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ids: [...savedIds], q: searchQuery, sort: sortMode}),
+    });
+  }
+  // 정적 화면이 먼저 배포된 경우에도 구 서버에서 기존 분량을 계속 읽을 수 있다.
+  if (cfg && !cfg.archive_search) size = searchQuery ? 200 : 100;
+  const headers = {};
+  if (currentFilter === 'mine' && cfg?.archive_search) {
+    if (!session?.access_token) throw new Error('로그인이 필요합니다.');
+    headers.Authorization = 'Bearer ' + session.access_token;
+  }
+  return fetch(storyQuery(offset, size), {signal, headers});
+}
+
+function pageHeader(response) {
+  const value = response.headers?.get('x-total-count');
+  return value != null && /^\d+$/.test(value) ? Number(value) : null;
+}
+
+function drawListError() {
+  document.getElementById('story-total').textContent = '';
+  document.getElementById('random-story').disabled = true;
+  document.getElementById('load-more-container').hidden = true;
+  const listing = document.getElementById('story-list');
+  listing.innerHTML = `<div class="empty" role="alert">
+    ${icon('off')}<div class="empty-text">목록을 불러오지 못했습니다.</div>
+    <p>잠시 후 같은 조건으로 다시 검색해 보세요.</p>
+    <button class="btn-sm btn-outline">다시 시도</button></div>`;
+  listing.querySelector('button').onclick = () => loadStoryList();
+}
+
+async function loadStoryList({background = false, more = false, renewed = false} = {}) {
+  const key = listKey();
+  const same = loadedKey === key;
+  // 여러 페이지를 펼쳤을 때 주기 갱신으로 첫 페이지만 다시 그리지 않는다.
+  if (background && (listController || (same && nextOffset > PAGE_SIZE && totalCount !== null))) return;
+  if (more && (!same || listController)) return;
   listController?.abort();
   const controller = new AbortController();
   listController = controller;
   const timeout = setTimeout(() => controller.abort(), 15000);
-  const query = searchQuery;
   const listing = document.getElementById('story-list');
   const status = document.getElementById('search-status');
-  listing.setAttribute('aria-busy', 'true');
-  document.getElementById('story-search-clear').hidden = !query;
+  const loadMore = document.getElementById('load-more-btn');
   const searchIcon = document.querySelector('.list-search-icon');
+  const offset = more ? nextOffset : 0;
+  const size = more ? 15 : same ? Math.min(200, Math.max(displayLimit, PAGE_SIZE)) : PAGE_SIZE;
+  const focusedMore = more && document.activeElement === loadMore;
+  const previousLength = allStories.length;
+  const isCurrent = () => controller === listController && key === listKey();
+  listing.setAttribute('aria-busy', 'true');
+  document.getElementById('story-search-clear').hidden = !searchQuery;
   if (!background) {
     searchIcon.classList.add('spin');
-    searchIcon.textContent = '';
+    if (!same) {
+      loadedKey = null;
+      status.hidden = true;
+      document.getElementById('story-total').textContent = '';
+      document.getElementById('load-more-container').hidden = true;
+      document.getElementById('random-story').disabled = true;
+      listing.innerHTML = '<div class="skeleton" aria-hidden="true"><i></i><i></i><i></i></div>'.repeat(2);
+    }
+    if (more) {
+      loadMore.disabled = true;
+      loadMore.textContent = '불러오는 중…';
+    }
   }
   try {
-    // 검색 중이면 q 를 붙여 전체 아카이브를 서버에서 검색(부분일치). 더 넓은 limit 으로 매칭 확보.
-    const url = query
-      ? `/api/stories?limit=200&q=${encodeURIComponent(query)}`
-      : '/api/stories?limit=100';
-    const resp = await fetch(url, { signal: controller.signal });
-    if (controller !== listController) return;
+    const resp = await requestPage(offset, controller.signal, size);
+    if (!isCurrent()) return;
+    if (resp.status === 401 && currentFilter === 'mine' && guestMode && !renewed) {
+      await renewGuestSession();
+      renderAuth();
+      if (controller === listController) return loadStoryList({renewed: true});
+      return;
+    }
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    // 브라우저가 304를 기존 200 응답과 합친다. 같은 목록은 다시 파싱하거나
-    // DOM을 교체하지 않아 키보드 포커스·선택 영역과 펼친 분량을 유지한다.
     const tag = resp.headers?.get('etag');
-    if (background && tag && tag === listTag && loadedQuery === query) {
+    if (background && tag && tag === listTag && same) {
       listing.querySelectorAll('time[datetime]').forEach(el => {
         const label = formatRelative(el.dateTime);
         if (el.textContent !== label) el.textContent = label;
       });
     } else {
-      const stories = await resp.json();
-      if (controller !== listController) return;
-      if (!Array.isArray(stories)) throw new Error('Invalid story list');
-      allStories = stories;
-      listTag = tag;
-      loadedQuery = query;
+      let rows = await resp.json();
+      // 첫 요청은 설정 조회와 병렬이다. 집계 헤더가 없는 구 서버에서만 기존 크기로 다시 받는다.
+      if (isCurrent() && !more && rows?.length === PAGE_SIZE && !cfg?.archive_search && pageHeader(resp) === null) {
+        const old = await fetch(storyQuery(0, searchQuery ? 200 : 100), {signal: controller.signal});
+        if (!old.ok) throw new Error(`HTTP ${old.status}`);
+        rows = await old.json();
+      }
+      if (!isCurrent()) return;
+      // 200건 넘게 펼친 뒤 투표해도 보고 있던 행과 정렬 순서를 유지한다.
+      if (same && !more && size === 200 && currentFilter !== 'saved' && cfg?.archive_search) {
+        const end = Math.min(displayLimit, pageHeader(resp) ?? 0);
+        while (rows.length < end) {
+          const next = await requestPage(rows.length, controller.signal, Math.min(200, end - rows.length));
+          if (!next.ok) throw new Error(`HTTP ${next.status}`);
+          const batch = await next.json();
+          if (!isCurrent()) return;
+          if (!batch.length) break;
+          rows.push(...batch);
+        }
+      }
+      if (!Array.isArray(rows)) throw new Error('Invalid story list');
+      // 요청 사이에 새 글이 생겨 경계가 밀리는 경우 같은 ID를 두 번 보여주지 않는다.
+      const merged = more ? new Map(allStories.map(row => [row.id, row])) : new Map();
+      rows.forEach(row => merged.set(row.id, row));
+      allStories = [...merged.values()];
+      nextOffset = offset + rows.length;
+      totalCount = pageHeader(resp);
+      if (more && !rows.length) totalCount = allStories.length;
+      listTag = more ? null : tag;
+      loadedKey = key;
+      if (more) displayLimit += 15;
+      if (isHomeList() && !getLastSeen()) markAsSeen();
       renderStoryList();
+      if (focusedMore) listing.querySelectorAll('.list-item')[previousLength]?.focus({preventScroll: true});
     }
     updateBadges();
     updateSearchStatus();
-    if (!query) cacheStoryList(allStories);
-  } catch (e) {
-    if (controller !== listController) return;
-    console.error('[stories] load failed', e);
-    // 빈 상태(=없음)와 실패(=에러)를 구분해서 사용자에게 알린다.
-    if (query !== loadedQuery || !allStories.length) {
+    if (!more) cacheStoryList();
+  } catch (error) {
+    if (!isCurrent()) return;
+    console.error('[stories] load failed', error);
+    if (!same || !allStories.length) {
       allStories = [];
-      loadedQuery = listTag = null;
+      totalCount = listTag = loadedKey = null;
       status.hidden = true;
-      document.getElementById('load-more-container').style.display = 'none';
-      listing.innerHTML = `
-        <div class="empty">
-          <div class="empty-icon">⚠️</div>
-          <div class="empty-text">목록을 불러오지 못했습니다.</div>
-          <button class="btn-sm" onclick="loadStoryList()" style="margin-top:10px">다시 시도</button>
-        </div>`;
+      drawListError();
     } else {
-      status.textContent = '새로고침에 실패해 이전 목록을 표시하고 있습니다.';
+      status.textContent = more ? '다음 글을 불러오지 못했습니다. 더 보기를 다시 눌러 주세요.'
+        : '새로고침에 실패해 이전 목록을 표시하고 있습니다.';
       status.hidden = false;
+      if (more) loadMore.textContent = '다시 시도';
     }
   } finally {
     clearTimeout(timeout);
     if (controller === listController) {
       listController = null;
+      loadMore.disabled = false;
       listing.setAttribute('aria-busy', 'false');
       searchIcon.classList.remove('spin');
-      searchIcon.textContent = '🔍';
     }
   }
+}
+
+function visibleMatches() {
+  // 집계 헤더가 없는 구 서버는 기존처럼 전달된 행에서 필터링한다.
+  if (totalCount !== null) return allStories;
+  let matches = allStories;
+  if (currentFilter === 'kindness' || currentFilter === 'critique') matches = matches.filter(s => s.category === currentFilter);
+  if (currentFilter === 'archived') matches = matches.filter(s => s.arweave_tx_id);
+  if (currentFilter === 'deleted') matches = matches.filter(s => s.deleted_count);
+  if (currentFilter === 'live') matches = matches.filter(s => s.live_count);
+  if (currentFilter === 'mine') matches = matches.filter(s => myVotedIds?.has(s.id));
+  if (sortMode === 'oldest') return [...matches].reverse();
+  if (sortMode === 'votes') return [...matches].sort((a, b) => b.vote_count - a.vote_count);
+  return matches;
+}
+
+function loadMoreStories() {
+  const current = visibleMatches();
+  if (displayLimit >= current.length) {
+    loadStoryList({more: true});
+    return;
+  }
+  const firstNew = displayLimit;
+  displayLimit = Math.min(current.length, displayLimit + 15);
+  renderStoryList();
+  document.querySelectorAll('#story-list .list-item')[firstNew]?.focus({preventScroll: true});
 }
 
 // ── 새 콘텐츠 배지 갱신 ────────────────────────────────────────────────────
@@ -3804,8 +3977,9 @@ function updateBadges() {
   const cnt = document.getElementById('bell-count');
   if (!bell || !cnt) return;
 
-  // 첫 방문이면 (lastSeen이 비어있으면) 배지 표시 안 함 — 일단 둘러보고 닫을 때 표시
-  if (!lastSeen) {
+  // 전체 목록을 처음 받은 시각 이후의 글에만 표시한다.
+  if (!lastSeen || !isHomeList()) {
+    bell.setAttribute('aria-label', '새 글 표시를 읽음으로 바꾸기');
     cnt.classList.remove('shown');
     bell.classList.remove('has-new');
   } else {
@@ -3819,7 +3993,7 @@ function updateBadges() {
     } else {
       cnt.classList.remove('shown');
       bell.classList.remove('has-new');
-      bell.setAttribute('aria-label', '새 이야기 알림');
+      bell.setAttribute('aria-label', '새 글 표시를 읽음으로 바꾸기');
     }
   }
 
@@ -3835,7 +4009,7 @@ function updateBadges() {
     if (!chip) continue;
     const oldBadge = chip.querySelector('.chip-badge');
     if (oldBadge) oldBadge.remove();
-    if (!lastSeen) continue;
+    if (!lastSeen || !isHomeList()) continue;
     const n = allStories.filter(predicate).length;
     if (n > 0) {
       const b = document.createElement('span');
@@ -3850,151 +4024,139 @@ function updateBadges() {
 document.getElementById('bell-btn').onclick = () => {
   markAsSeen();
   scrollFocus(document.getElementById('list-card'));
+  toast('새 글 표시를 읽음으로 바꿨습니다.');
 };
 
-// 검색 상태 라인 + 지우기(✕) 버튼 토글. searchQuery 는 textContent 로만 출력(XSS 안전).
 function updateSearchStatus() {
-  const statusEl = document.getElementById('search-status');
-  const clearBtn = document.getElementById('story-search-clear');
-  if (clearBtn) clearBtn.hidden = !searchQuery;
-  if (!statusEl) return;
-  if (searchQuery) {
-    const n = allStories.length;
-    statusEl.textContent = n
-      ? `‘${searchQuery}’ 검색 결과 ${n}건${n >= 200 ? ' (최근 200건)' : ''}`
-      : `‘${searchQuery}’ 검색 결과 없음`;
-    statusEl.hidden = false;
-  } else {
-    statusEl.hidden = true;
-    statusEl.textContent = '';
+  const el = document.getElementById('search-status');
+  const count = totalCount ?? visibleMatches().length;
+  el.textContent = searchQuery ? `‘${searchQuery}’ 검색 결과 ${count.toLocaleString('ko-KR')}건` : '';
+  el.hidden = !searchQuery;
+}
+
+function showEmptyList(el) {
+  const saved = currentFilter === 'saved';
+  const mine = currentFilter === 'mine';
+  const empty = currentFilter === 'all' && !searchQuery;
+  const title = searchQuery ? '검색 결과가 없습니다.'
+    : saved ? '저장한 글이 없습니다.'
+    : mine ? '아직 투표한 글이 없습니다.'
+    : empty ? '아직 공개된 기록이 없습니다.' : '이 조건에 맞는 글이 없습니다.';
+  const hint = searchQuery ? '검색어를 줄이거나 다른 분류에서 찾아보세요.'
+    : saved ? '글 옆의 책갈피를 누르면 여기에서 다시 읽을 수 있습니다.'
+    : mine ? '함께 보존하고 싶은 글에 투표하면 여기에 모입니다.'
+    : empty ? '수집한 원문은 비공개로 보관합니다. 지금은 수집 대상과 확인 상태를 살펴볼 수 있습니다.'
+    : '다른 분류를 선택하거나 전체 기록을 확인해 보세요.';
+  el.innerHTML = `<div class="empty" role="status">
+    ${icon(saved ? 'bookmark' : empty ? 'sites' : 'search')}<div class="empty-text">${title}</div>
+    <p>${hint}</p><button class="btn-sm btn-outline">${empty ? '수집 사이트 보기' : searchQuery ? '검색 조건 지우기' : '전체 보기'}</button>
+    </div>`;
+  el.querySelector('button').onclick = () => {
+    if (empty) {
+      if (!document.getElementById('sources-collapse').open) document.getElementById('sources-open').click();
+      else document.getElementById('sources-search').focus();
+    } else {
+      changeList('all', '', 'newest');
+      document.getElementById('story-search').focus();
+    }
+  };
+}
+
+// 본문과 해설에서 실제 일치 부분을 중심으로 발췌한다. 마크업은 이스케이프 후 강조한다.
+function storyPreview(story) {
+  const text = (story.body || '').replace(/\s+/g,' ').trim();
+  const term = searchQuery.replace(/[%_,()*\\"]+/g, ' ').trim().replace(/\s+/g,' ').toLowerCase();
+  const excerpt = (value, max) => {
+    const index = term ? value.toLowerCase().indexOf(term) : -1;
+    if (index < 0) return escHtml(value.slice(0, max)) + (value.length > max ? '…' : '');
+    const start = Math.max(0, index - 28), end = index + term.length;
+    return (start ? '…' : '') + escHtml(value.slice(start, index))
+      + '<mark>' + escHtml(value.slice(index, end)) + '</mark>'
+      + escHtml(value.slice(end, start + max)) + (value.length > start + max ? '…' : '');
+  };
+  const reason = story.poetic_reason || '';
+  const note = term && !text.toLowerCase().includes(term) && reason.toLowerCase().includes(term)
+    ? `<span class="excerpt-note">해설 · ${excerpt(reason, 130)}</span>` : '';
+  return `<span class="list-body">${excerpt(text, 220)}</span>${note}`;
+}
+
+function entryStatus(s) {
+  const labels = [];
+  if (s.tracking_unavailable) labels.push('<span>출처 상태 조회 실패</span>');
+  if (s.live_count) labels.push(`<span class="entry-source entry-live">${icon('check')}출처 열림 ${Number(s.live_count)}</span>`);
+  if (s.deleted_count) {
+    const witnessed = s.witnessed_deleted_count === s.deleted_count;
+    const label = witnessed ? '출처 사라짐' : '삭제 신호';
+    labels.push(`<span class="entry-source entry-deleted">${icon('off')}${label} ${Number(s.deleted_count)}</span>`);
   }
+  if (s.blocked_count) labels.push(`<span>접근 제한 ${Number(s.blocked_count)}</span>`);
+  if (s.from_capture) labels.push('<span>복원 기록</span>');
+  return labels.join('');
 }
 
 function renderStoryList() {
   const el = document.getElementById('story-list');
-  let stories = allStories;
-  if (currentFilter === 'kindness')      stories = stories.filter(s => s.category === 'kindness');
-  else if (currentFilter === 'critique') stories = stories.filter(s => s.category === 'critique');
-  else if (currentFilter === 'archived') stories = stories.filter(s => s.arweave_tx_id);
-  else if (currentFilter === 'deleted')  stories = stories.filter(s => (s.deleted_count || 0) > 0);
-  else if (currentFilter === 'mine')     stories = stories.filter(s => myVotedIds?.has(s.id));
-
-  const totalFiltered = stories.length;
-  const loadMoreContainer = document.getElementById('load-more-container');
-  if (loadMoreContainer) {
-    loadMoreContainer.style.display = totalFiltered > displayLimit ? 'block' : 'none';
-  }
-
-  if (!totalFiltered) {
-    el.innerHTML = searchQuery
-      ? `
-      <div class="empty">
-        <div class="empty-icon">🔍</div>
-        <div class="empty-text">‘${escHtml(searchQuery)}’에 대한 검색 결과가 없습니다.</div>
-        <div style="margin-top:16px"><button class="btn-sm btn-outline" onclick="document.getElementById('story-search-clear').click()">검색 지우기</button></div>
-      </div>`
-      : currentFilter === 'mine'
-        ? `
-      <div class="empty">
-        <div class="empty-icon" aria-hidden="true">🗳</div>
-        <div class="empty-text">아직 투표한 글이 없습니다.</div>
-        <p class="muted text-sm" style="margin-top:8px">투표는 글을 Arweave 에 영구 박제할지 결정하는 인간의 결단입니다 — 여기에 당신의 기록이 쌓입니다.</p>
-        <div style="margin-top:16px"><button class="btn-sm btn-outline" onclick="document.querySelector('.chip[data-filter=all]').click()">전체 보기로 돌아가기</button></div>
-      </div>`
-        : `
-      <div class="empty">
-        <div class="empty-icon">${currentFilter === 'archived' ? '🗄' : '📭'}</div>
-        <div class="empty-text">해당 카테고리의 이야기가 없습니다.</div>
-        ${currentFilter !== 'all' ? '<div style="margin-top:16px"><button class="btn-sm btn-outline" onclick="document.querySelector(\'.chip[data-filter=all]\').click()">전체 보기로 돌아가기</button></div>' : ''}
-      </div>`;
+  const stories = visibleMatches();
+  const count = totalCount ?? stories.length;
+  const shown = Math.min(displayLimit, stories.length);
+  document.getElementById('story-total').textContent = count.toLocaleString('ko-KR') + '건';
+  document.getElementById('load-more-container').hidden =
+    shown >= stories.length && (totalCount === null || nextOffset >= totalCount);
+  document.getElementById('load-more-btn').textContent =
+    `더 보기 · ${shown.toLocaleString('ko-KR')} / ${count.toLocaleString('ko-KR')}`;
+  document.getElementById('random-story').disabled = !stories.length;
+  if (!stories.length) {
+    showEmptyList(el);
     return;
   }
-
-  const visibleStories = stories.slice(0, displayLimit);
-  const defaultTh = cfg?.vote_threshold || 3;
+  const focus = el.contains(document.activeElement) ? document.activeElement : null;
+  const fragment = document.createDocumentFragment();
   const lastSeen = getLastSeen();
-  const focusedId = el.contains(document.activeElement) && document.activeElement.dataset.id;
-  el.innerHTML = '';
-  const useFeature = (currentFilter === 'all' && !searchQuery);   // 전체 탭·비검색일 때만 첫 글을 1면 피처로
-
-  visibleStories.forEach((s, idx) => {
-    const catCls   = s.category === 'kindness' ? 'is-kindness' : 'is-critique';
-    const badgeCls = s.category === 'kindness' ? 'badge-kindness' : 'badge-critique';
-    const badgeTxt = s.category === 'kindness' ? '선행' : '비판';
-    const isArchived = !!s.arweave_tx_id;
-    const threshold = s.effective_threshold || defaultTh;
-    const pct = Math.min(100, (s.vote_count / threshold) * 100);
-    const urgent = s.urgency === 'high';
-    const isNew = newerThan(s.created_at, lastSeen);
-    const time = `<time datetime="${escHtml(s.created_at || '')}">${formatRelative(s.created_at)}</time>`;
-    const newMark = isNew ? '<span class="new-badge">NEW</span>' : '';
-
-    const dC = s.deleted_count || 0, bC = s.blocked_count || 0;
-    const deletedLine = dC > 0 && bC > 0
-      ? `<div style="color:var(--err);font-weight:600;font-size:11px">🚨 ${dC}개 삭제 · ⛔ ${bC}개 차단</div>`
-      : dC > 0
-        ? `<div style="color:var(--err);font-weight:600;font-size:11px">🚨 ${dC}개 삭제됨</div>`
-        : bC > 0
-          ? `<div style="color:var(--warn-fg);font-weight:600;font-size:11px">⛔ ${bC}개 차단됨</div>`
-          : '';
-    // 캡처→승격 글: 원본이 실제로 삭제된 뒤 복원된 글(미션의 핵심)을 목록에서도 드러낸다
-    const captureLine = s.from_capture
-      ? `<div style="color:var(--seal-wax);font-weight:600;font-size:11px" title="원본이 사라지기 전에 캡처해 두었다가 삭제 확인 후 익명 재작성으로 복원한 글">🪦 사라진 원본 복원</div>`
-      : '';
-    const thresholdLabel = urgent
-      ? `<span style="color:var(--err);font-weight:700">${s.vote_count}/${threshold}표 ⚡</span>`
-      : `${s.vote_count}/${threshold}표`;
-
-    const div = document.createElement('div');
-    div.dataset.id = s.id || s.story_id;
-    const isGhost = !isArchived && dC === 0;
-    const isDeletedWarning = dC > 0 && !isArchived;
-
-    if (useFeature && idx === 0) {
-      // 1면 단독 — 큰 피처 카드
-      div.className = `list-item feature ${catCls}${isArchived ? ' is-sealed' : ''}${isGhost ? ' story-ghost' : ''}${isDeletedWarning ? ' story-flash-deleted' : ''}`;
-      const label = s.category === 'kindness' ? '🌸 따뜻한 미담' : '🔥 대기업 비위 · 폭로';
-      const capTag = s.from_capture ? ' · 🪦 사라진 원본 복원' : '';
-      const delTag = dC > 0 ? ` · 🚨 출처 ${dC}개 삭제` : (bC > 0 ? ` · ⛔ ${bC}개 차단` : '');
-      const sealEl = isArchived ? `<span class="feat-seal">SEALED</span>` : '';
-      const foot = isArchived
-        ? `<span class="feat-sealed-chip">🪧 영구 박제됨</span>`
-        : `<span class="vote-mini"><strong>${s.vote_count}</strong>/${threshold}표
-             <span class="mini-bar"><span class="mini-bar-fill" style="width:${pct}%"></span></span></span>`;
-      div.innerHTML = `
-        ${sealEl}
-        <div class="feat-kicker">${newMark}<span class="feat-label">${label}${capTag}${delTag}</span></div>
-        <div class="feat-body">${featBodyHtml(s.body)}</div>
-        <div class="feat-foot">
-          <span>${time}</span>${foot}
-          <span class="feat-cta">전문 읽고 박제하기</span>
-        </div>`;
-    } else {
-      // 정제된 색인 행
-      div.className = `list-item ${catCls}${isGhost ? ' story-ghost' : ''}${isDeletedWarning ? ' story-flash-deleted' : ''}`;
-      div.innerHTML = `
-        <span class="badge ${badgeCls}" style="flex-shrink:0;margin-top:2px">${badgeTxt}</span>
-        <div class="list-body">${newMark}${escHtml((s.body || '').slice(0, 140))}</div>
-        <div class="list-meta">
-          <div>${time}</div>
-          <div>
-            ${isArchived
-              ? `<span style="color:var(--seal-wax);font-weight:600">🗄 박제됨</span>`
-              : `${thresholdLabel}
-                 <span class="mini-bar"><span class="mini-bar-fill" style="width:${pct}%"></span></span>`}
-          </div>
-          ${captureLine}
-          ${deletedLine}
-        </div>`;
-    }
-    // 키보드 접근(div+onclick 보완): Enter/Space로도 열기
-    div.tabIndex = 0;
-    div.setAttribute('role', 'button');
-    div.onclick = () => loadAndShowStory(s.id);
-    div.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); loadAndShowStory(s.id); } };
-    el.appendChild(div);
-    if (div.dataset.id === focusedId) div.focus({ preventScroll: true });
+  let restoreFocus;
+  stories.slice(0, shown).forEach((s, idx) => {
+    const featured = isHomeList() && idx === 0;
+    const kind = s.category === 'kindness';
+    const meta = [
+      newerThan(s.created_at, lastSeen) ? '<span class="new-badge">새 글</span>' : '',
+      `<strong class="${kind ? 'label-kindness' : 'label-critique'}">${kind ? '선행' : '비판'}</strong>`,
+      `<time datetime="${escHtml(s.created_at)}" title="${escHtml(formatAbsolute(s.created_at))}">${formatRelative(s.created_at)}</time>`,
+      s.origin_captured_url ? `<span>${escHtml(extractDomain(s.origin_captured_url))}</span>` : '',
+    ].join('');
+    const votes = s.arweave_tx_id
+      ? '<strong class="entry-archived">보존됨</strong>'
+      : `<span>보존 투표 ${Number(s.vote_count || 0)} / ${Number(s.effective_threshold || cfg?.vote_threshold || 3)}</span>`;
+    const entry = document.createElement('article');
+    entry.className = 'entry';
+    const link = document.createElement('a');
+    link.className = 'list-item' + (featured ? ' feature' : '');
+    link.dataset.id = s.id;
+    link.href = '/s/' + encodeURIComponent(s.id);
+    link.innerHTML = `<span class="list-meta">${meta}</span>${storyPreview(s)}
+      <span class="entry-footer">${entryStatus(s)}${votes}
+        ${featured ? '<span class="entry-cta">전문 읽기 ' + icon('arrow') + '</span>' : ''}
+      </span>`;
+    link.onclick = e => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.button !== 0) return;
+      e.preventDefault();
+      loadAndShowStory(s.id);
+    };
+    link.onkeydown = e => {
+      if (e.key === ' ') { e.preventDefault(); loadAndShowStory(s.id); }
+    };
+    const save = document.createElement('button');
+    save.className = 'icon-btn save-btn';
+    save.dataset.id = s.id;
+    save.innerHTML = icon('bookmark');
+    save.setAttribute('data-search-api', '');
+    save.hidden = !cfg?.archive_search;
+    save.onclick = () => toggleSave(s.id);
+    updateSaveButton(save, s.id);
+    entry.append(link, save);
+    fragment.appendChild(entry);
+    if (s.id === focus?.dataset.id) restoreFocus = focus.classList.contains('save-btn') ? save : link;
   });
+  el.replaceChildren(fragment);
+  restoreFocus?.focus({preventScroll: true});
 }
 
 let pendingDetail = null;
@@ -4009,7 +4171,7 @@ async function loadAndShowStory(storyId) {
   pendingDetail = { storyId, controller };
   const timeout = setTimeout(() => controller.abort(), 15000);
   try {
-    const resp = await fetch(`/api/stories/${storyId}`, { signal: controller.signal });
+    const resp = await fetch(`/api/stories/${encodeURIComponent(storyId)}`, { signal: controller.signal });
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const s = await resp.json();
     if (pendingDetail?.controller !== controller) return;
@@ -4025,43 +4187,69 @@ async function loadAndShowStory(storyId) {
   }
 }
 
-// ── 이야기 검색 (디바운스 → 서버 검색) ───────────────────────────────────────
+// ── 검색, 분류, 정렬 ────────────────────────────────────────────────────────
 (() => {
   const input = document.getElementById('story-search');
-  const clearBtn = document.getElementById('story-search-clear');
-  if (!input) return;
+  const clear = document.getElementById('story-search-clear');
+  const sort = document.getElementById('story-sort');
   let debounce = null;
-  const run = () => {
-    const v = input.value.trim();
-    if (v === searchQuery && (listController || loadedQuery === v)) return;
-    searchQuery = v;
-    displayLimit = 10;
-    loadStoryList();
-  };
-  input.addEventListener('input', () => { clearTimeout(debounce); debounce = setTimeout(run, 300); });
-  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { clearTimeout(debounce); run(); } });
-  if (clearBtn) clearBtn.onclick = () => {
+  const run = (view = currentFilter) => {
     clearTimeout(debounce);
+    const value = input.value.trim();
+    if (value === searchQuery && view === currentFilter && sort.value === sortMode
+        && (listController || loadedKey === listKey())) return;
+    changeList(view, value, sort.value);
+  };
+  input.addEventListener('input', e => {
+    clear.hidden = !input.value;
+    clearTimeout(debounce);
+    if (!e.isComposing) debounce = setTimeout(run, 300);
+  });
+  input.addEventListener('compositionend', () => {
+    clearTimeout(debounce);
+    debounce = setTimeout(run, 300);
+  });
+  input.addEventListener('keydown', e => {
+    if (!e.isComposing && e.key === 'Enter') run();
+  });
+  clear.onclick = () => {
     input.value = '';
     input.focus();
-    if (!searchQuery) return;
-    searchQuery = '';
-    displayLimit = 10;
-    loadStoryList();
+    clear.hidden = true;
+    run();
   };
+  document.querySelectorAll('.chip[data-filter]').forEach(chip => {
+    chip.onclick = () => run(chip.dataset.filter);
+  });
+  sort.onchange = () => run();
 })();
 
-document.querySelectorAll('.chip').forEach(chip => {
-  chip.setAttribute('aria-pressed', chip.classList.contains('active') ? 'true' : 'false');
-  chip.onclick = () => {
-    document.querySelectorAll('.chip').forEach(c => { c.classList.remove('active'); c.setAttribute('aria-pressed', 'false'); });
-    chip.classList.add('active');
-    chip.setAttribute('aria-pressed', 'true');
-    currentFilter = chip.dataset.filter;
-    displayLimit = 10; // 탭 변경 시 노출 개수 초기화
-    renderStoryList();
-  };
-});
+document.getElementById('random-story').onclick = async e => {
+  const button = e.currentTarget;
+  const matches = visibleMatches();
+  const count = totalCount ?? matches.length;
+  if (!count || listController) return;
+  const index = Math.floor(Math.random() * count);
+  if (matches[index]) return loadAndShowStory(matches[index].id);
+  cancelStoryLoad();
+  const controller = new AbortController();
+  pendingDetail = {controller};
+  const timeout = setTimeout(() => controller.abort(), 15000);
+  button.disabled = true;
+  try {
+    const response = await requestPage(index, controller.signal, 1);
+    if (!response.ok) throw new Error();
+    const [row] = await response.json();
+    if (!row?.id) throw new Error();
+    if (pendingDetail?.controller === controller) loadAndShowStory(row.id);
+  } catch (_) {
+    if (pendingDetail?.controller === controller) toast('글을 찾지 못했습니다. 다시 시도해 주세요.', 'error');
+  } finally {
+    clearTimeout(timeout);
+    button.disabled = !allStories.length;
+    if (pendingDetail?.controller === controller) pendingDetail = null;
+  }
+};
 
 // ── Toast ──────────────────────────────────────────────────────────────────
 function toast(msg, kind = 'info') {
@@ -4086,7 +4274,9 @@ function formatRelative(iso) {
   if (diff < 3600)    return `${Math.floor(diff/60)}분 전`;
   if (diff < 86400)   return `${Math.floor(diff/3600)}시간 전`;
   if (diff < 604800)  return `${Math.floor(diff/86400)}일 전`;
-  return new Date(iso).toLocaleDateString('ko-KR', { month: 'short', day: 'numeric' });
+  const date = new Date(iso);
+  const year = date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric';
+  return date.toLocaleDateString('ko-KR', { year, month: 'short', day: 'numeric' });
 }
 
 function formatFutureRelative(iso) {
@@ -4105,7 +4295,7 @@ function formatAbsolute(iso) {
   if (!iso) return '';
   const d = new Date(iso);
   const pad = n => String(n).padStart(2, '0');
-  return `${pad(d.getMonth()+1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  return `${d.getFullYear()}.${pad(d.getMonth()+1)}.${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 }
 
 // ── 유틸 ───────────────────────────────────────────────────────────────────
@@ -4121,23 +4311,6 @@ function escHtml(s) {
     .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
 
-// 드롭캡 가드: 본문 첫 코드포인트가 한글/라틴 문자일 때만 드롭캡(이모지·따옴표·괄호 시작 제외)
-function leadsWithLetter(t) {
-  const c = (t || '').replace(/^\s+/, '');
-  const cp = c.codePointAt(0);
-  if (cp == null) return false;
-  return /[A-Za-z\uac00-\ud7a3]/.test(String.fromCodePoint(cp));
-}
-// 피처 리드: 첫 글자가 문자면 <span class="dropcap">로 감싸 드롭캡(나머지는 escHtml). 아니면 통째 escHtml.
-function featBodyHtml(body) {
-  const raw = (body || '');
-  const slice = raw.slice(0, 220);
-  if (!leadsWithLetter(raw)) return escHtml(slice);
-  const trimmed = slice.replace(/^\s+/, '');
-  const first = String.fromCodePoint(trimmed.codePointAt(0));
-  return `<span class="dropcap">${escHtml(first)}</span>${escHtml(trimmed.slice(first.length))}`;
-}
-
 // 투표 현황과 출처의 변경 사항을 주기적으로 반영한다.
 // 탭이 숨겨져 있으면 건너뛰어 불필요한 요청을 줄인다.
 setInterval(() => {
@@ -4150,7 +4323,8 @@ setInterval(() => {
 // 비신뢰 URL(출처 링크)을 href 에 넣기 전 스킴 검증. javascript:/data: 등 차단.
 function safeUrl(u) {
   try {
-    const p = new URL(u, window.location.origin);
+    const p = new URL(u);
+    if (p.username || p.password) return '#';
     return (p.protocol === 'http:' || p.protocol === 'https:') ? p.href : '#';
   } catch { return '#'; }
 }

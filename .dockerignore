@@ -21,6 +21,9 @@ npm-debug.log*
 data/
 scratch/
 
+# Rust 빌더가 컨테이너에서 새로 컴파일한다.
+native/target/
+
 # 레거시/문서/테스트 — 런타임에 불필요
 tests/
 migrations/

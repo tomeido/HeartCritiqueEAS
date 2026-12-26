@@ -10,6 +10,7 @@ import json
 import os
 import sqlite3
 import threading
+from contextlib import contextmanager
 from functools import lru_cache
 from typing import Any
 
@@ -116,6 +117,12 @@ class WitnessRepository:
         with self._lock:
             self._conn.close()
 
+    @contextmanager
+    def writing(self):
+        """같은 프로세스의 중복 요청이 이벤트와 기억 사이의 중간 상태를 읽지 않게 한다."""
+        with self._lock:
+            yield
+
     def upsert_agents(self, event: WitnessEvent) -> None:
         now = utc_now().isoformat()
         with self._lock:
@@ -159,17 +166,19 @@ class WitnessRepository:
                 row = self._conn.execute(
                     "SELECT * FROM events WHERE content_hash=?", (event.hash,)
                 ).fetchone()
+                if row is None:
+                    raise ValueError("Event id already used by a different event")
         return self._event_row(row), created
 
     def get_memory_for_event(self, event_id: str) -> dict[str, Any] | None:
         with self._lock:
-            rows = self._conn.execute(
-                "SELECT * FROM memories ORDER BY created_at DESC LIMIT 1000"
-            ).fetchall()
-        for row in rows:
-            if event_id in json.loads(row["source_event_ids"]):
-                return self._memory_row(row)
-        return None
+            row = self._conn.execute(
+                """SELECT * FROM memories WHERE EXISTS (
+                       SELECT 1 FROM json_each(source_event_ids) WHERE value = ?
+                   ) ORDER BY created_at DESC LIMIT 1""",
+                (event_id,),
+            ).fetchone()
+        return self._memory_row(row) if row else None
 
     def insert_memory(self, memory: Memory) -> dict[str, Any]:
         s = memory.scores
@@ -218,9 +227,15 @@ class WitnessRepository:
         since: str | None = None,
         until: str | None = None,
         limit: int = 100,
+        public_only: bool = False,
     ) -> list[dict[str, Any]]:
         clauses: list[str] = []
         params: list[Any] = []
+        if public_only:
+            clauses.append("visibility='public'")
+        if participant_id is not None:
+            clauses.append("EXISTS (SELECT 1 FROM json_each(participant_ids) WHERE value = ?)")
+            params.append(participant_id)
         if since:
             clauses.append("occurred_at>=?")
             params.append(since)
@@ -230,44 +245,54 @@ class WitnessRepository:
         where = " WHERE " + " AND ".join(clauses) if clauses else ""
         with self._lock:
             rows = self._conn.execute(
-                f"SELECT * FROM memories{where} ORDER BY occurred_at DESC LIMIT ?",  # noqa: S608
+                f"SELECT * FROM memories{where} ORDER BY occurred_at DESC, id LIMIT ?",  # noqa: S608
                 (*params, min(max(limit, 1), 500)),
             ).fetchall()
-        memories = [self._memory_row(row) for row in rows]
-        if participant_id:
-            memories = [m for m in memories if participant_id in m["participant_ids"]]
-        return memories
+        return [self._memory_row(row) for row in rows]
 
     def get_memory(self, memory_id: str) -> dict[str, Any] | None:
         with self._lock:
             row = self._conn.execute("SELECT * FROM memories WHERE id=?", (memory_id,)).fetchone()
         return self._memory_row(row) if row else None
 
-    def list_events(self, limit: int = 100) -> list[dict[str, Any]]:
+    def list_events(self, limit: int = 100, *, public_only: bool = False) -> list[dict[str, Any]]:
+        where = " WHERE visibility='public'" if public_only else ""
         with self._lock:
             rows = self._conn.execute(
-                "SELECT * FROM events ORDER BY occurred_at DESC LIMIT ?",
+                f"SELECT * FROM events{where} ORDER BY occurred_at DESC, id LIMIT ?",
                 (min(max(limit, 1), 500),),
             ).fetchall()
         return [self._event_row(row) for row in rows]
 
-    def count_prior_participant_memories(self, participant_ids: list[str]) -> int:
-        if not participant_ids:
-            return 0
-        memories = self.list_memories(limit=500)
+    def count_prior_participant_memories(self, participant_ids: list[str], visibility: str) -> int:
+        """공개 점수에서 비공개 활동을 유추할 수 없도록 같은 범위의 기억만 센다."""
         wanted = set(participant_ids)
-        return sum(1 for m in memories if wanted.issubset(set(m["participant_ids"])))
+        if not wanted:
+            return 0
+        marks = ",".join("?" for _ in wanted)
+        with self._lock:
+            return self._conn.execute(
+                f"""SELECT count(*) FROM memories WHERE visibility = ? AND (
+                    SELECT count(DISTINCT value) FROM json_each(participant_ids)
+                    WHERE value IN ({marks})
+                ) = ?""",
+                (visibility, *wanted, len(wanted)),
+            ).fetchone()[0]
 
     def find_latest_link_candidate(
-        self, participant_ids: list[str], exclude_id: str
+        self, participant_ids: list[str], exclude_id: str, visibility: str
     ) -> dict[str, Any] | None:
         if not participant_ids:
             return None
-        wanted = set(participant_ids)
-        for memory in self.list_memories(limit=100):
-            if memory["id"] != exclude_id and wanted.intersection(memory["participant_ids"]):
-                return memory
-        return None
+        marks = ",".join("?" for _ in participant_ids)
+        with self._lock:
+            row = self._conn.execute(
+                f"""SELECT * FROM memories WHERE visibility = ? AND id != ? AND EXISTS (
+                    SELECT 1 FROM json_each(participant_ids) WHERE value IN ({marks})
+                ) ORDER BY occurred_at DESC, id LIMIT 1""",
+                (visibility, exclude_id, *participant_ids),
+            ).fetchone()
+        return self._memory_row(row) if row else None
 
     def add_memory_link(
         self, source_id: str, target_id: str, relationship: str, confidence: float = 0.75
@@ -414,7 +439,20 @@ class WitnessRepository:
         }
 
 
+_initialization_lock = threading.Lock()
+
+
 @lru_cache(maxsize=1)
-def get_repository() -> WitnessRepository:
+def _repository() -> WitnessRepository:
     return WitnessRepository()
+
+
+def get_repository() -> WitnessRepository:
+    # lru_cache는 첫 요청 여러 개가 동시에 들어오면 생성자를 여러 번 실행한다.
+    # 특히 :memory: 는 연결마다 별개 DB라서 읽기와 쓰기가 서로 보이지 않게 된다.
+    with _initialization_lock:
+        return _repository()
+
+
+get_repository.cache_clear = _repository.cache_clear
 

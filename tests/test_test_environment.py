@@ -28,7 +28,7 @@ class CollectionProbe:
         # 설정 상수가 결정됐으므로 뒤늦은 fixture 격리로는 통과할 수 없다.
         import main
         from app.db.repository import get_repository
-        from services import crypto, db, localauth, nativetext, proxyfetch, wayback
+        from services import crypto, db, localauth, nativetext, preservation, proxyfetch, wayback
 
         assert db.is_local_mode()
         assert not crypto.has_configured_key()
@@ -44,6 +44,8 @@ class CollectionProbe:
         import os
         assert os.environ["LOCAL_DB_PATH"] == ":memory:"
         assert os.environ["WITNESS_DB_PATH"] == ":memory:"
+        assert preservation.CAPTURE_ROOT.name.startswith("hc-pytest-")
+        assert preservation.CAPTURE_ROOT.is_dir()
         assert os.environ["GUEST_TOKEN_SECRET"] == "unit-test-guest-secret"
         localauth._secret_path = forbidden_file_lookup
         token, user_id = localauth.issue_guest_token()
@@ -74,6 +76,7 @@ def test_collection_uses_only_test_environment(inherited_config):
             "DB_BACKEND": "supabase",
             "LOCAL_DB_PATH": "/fixture-must-not-open/app.db",
             "WITNESS_DB_PATH": "/fixture-must-not-open/witness.db",
+            "CAPTURE_ROOT": "/fixture-must-not-open/captures",
             "GUEST_TOKEN_SECRET": "fixture-inherited-guest-secret",
             "SUPABASE_URL": "https://fixture.invalid",
             "SUPABASE_SERVICE_ROLE_KEY": "fixture-inherited-key",

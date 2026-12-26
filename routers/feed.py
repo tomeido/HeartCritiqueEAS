@@ -1,224 +1,145 @@
-"""RSS/Atom 피드 - 박제·격차·삭제 신호별 구독."""
+"""공개 기록과 검색 조건을 Atom 리더에서 구독한다."""
 
+import re
 from datetime import datetime, timezone
+from typing import Annotated, Literal
+from urllib.parse import urlencode
 from xml.sax.saxutils import escape as xml_escape
 
-from fastapi import APIRouter, Request
-from fastapi.responses import Response
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 
 from services.archive import PENDING_MARKER
 from services.db import get_db
+from services.public_urls import http_url, public_origin
+from services.story_reader import ArchiveUnavailable, PublicView, read_feed_stories
 
-router = APIRouter()
+router = APIRouter(tags=["Atom"])
+_LABELS = {
+    "all": "전체 이야기", "archived": "보존된 글", "extreme": "언론 보도 격차가 큰 글",
+    "deleted": "삭제 신호가 있는 글", "live": "열리는 출처가 있는 글",
+    "kindness": "선행", "critique": "비판",
+}
+_INVALID_XML = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
 
 
 def _attr(value) -> str:
-    """XML 속성값 이스케이프. 기본 xml_escape 는 따옴표를 안 바꿔서 큰따옴표가 든
-    citation uri/title·Host 헤더가 속성을 깨거나 주입할 수 있다(따옴표까지 escape)."""
+    """XML 속성 안의 따옴표도 이스케이프한다."""
     return xml_escape(str(value), {'"': "&quot;", "'": "&apos;"})
 
 
-def _base_url(request: Request) -> str:
-    host = (
-        request.headers.get("x-forwarded-host")
-        or request.headers.get("host")
-        or "localhost"
+def _content(story: dict) -> str:
+    """Atom HTML 본문은 먼저 HTML로, 피드에 포함할 때 다시 XML로 이스케이프한다."""
+    parts = []
+    if story.get("from_capture"):
+        parts.append("<p>보관한 원문을 바탕으로 익명으로 다시 쓴 공개 기록입니다.</p>")
+    parts.append("<p>" + xml_escape(story.get("body") or "").replace("\n", "<br/>") + "</p>")
+    items = []
+    for citation in story.get("citations") or []:
+        if not isinstance(citation, dict):
+            continue
+        url = http_url(citation.get("uri"))
+        if url:
+            title = xml_escape(str(citation.get("title") or url))
+            items.append(f'<li><a href="{_attr(url)}" rel="noreferrer">{title}</a></li>')
+    if items:
+        parts.append("<p>참고 출처</p><ul>" + "".join(items) + "</ul>")
+    tx = story.get("arweave_tx_id")
+    if tx and tx != PENDING_MARKER and (url := http_url(story.get("arweave_url"))):
+        parts.append(f'<p><a href="{_attr(url)}">서명된 보존본 보기</a></p>')
+    return "".join(parts)
+
+
+def _make_atom(stories: list[dict], root: str, feed_url: str, home_url: str, label: str) -> str:
+    now = datetime.now(timezone.utc).isoformat()
+    updated = max(
+        (s.get("archived_at") or s.get("created_at") or now for s in stories), default=now,
     )
-    proto = request.headers.get("x-forwarded-proto") or request.url.scheme
-    return f"{proto}://{host}"
-
-
-def _make_atom(
-    stories: list,
-    base_url: str,
-    feed_id: str,
-    title: str,
-    subtitle: str,
-) -> str:
-    feed_url = f"{base_url}/feed/{feed_id}.xml"
-    home_url = base_url + "/"
-    now_iso = datetime.now(timezone.utc).isoformat()
-    updated = (
-        max((s.get("created_at") or now_iso) for s in stories) if stories else now_iso
-    )
-
     lines = [
         '<?xml version="1.0" encoding="UTF-8"?>',
-        '<feed xmlns="http://www.w3.org/2005/Atom">',
-        f"  <title>{xml_escape(title)}</title>",
-        f"  <subtitle>{xml_escape(subtitle)}</subtitle>",
+        '<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="ko">',
+        f"  <title>Heart &amp; Critique — {xml_escape(label)}</title>",
+        "  <subtitle>공개 기록과 참고 출처입니다. 삭제 신호만으로 원인을 알 수 없습니다.</subtitle>",
         f'  <link href="{_attr(feed_url)}" rel="self" type="application/atom+xml"/>',
         f'  <link href="{_attr(home_url)}" rel="alternate" type="text/html"/>',
         f"  <id>{xml_escape(feed_url)}</id>",
         f"  <updated>{xml_escape(updated)}</updated>",
-        "  <author><name>Heart &amp; Critique Agent</name></author>",
-        '  <generator uri="https://github.com/tomeido/HeartCritiqueEAS">Heart &amp; Critique</generator>',
+        "  <author><name>Heart &amp; Critique</name></author>",
     ]
-
-    for s in stories:
-        sid = s["id"]
-        entry_link = f"{base_url}/#story={sid}"
-        category = s.get("category") or "unknown"
-        category_label = (
-            "따뜻한 선행" if category == "kindness" else "인류애가 흔들리는 사건"
-        )
-
-        body = s.get("body") or ""
-        first_line = body.split("\n")[0].strip()
-        entry_title = f"[{category_label}] {first_line[:80]}"
-        if len(first_line) > 80:
-            entry_title += "…"
-
-        # 신호 라벨
-        signal_parts = []
-        # 캡처 승격글: 살아있을 때 잡아둔 원본이 실제로 삭제된 뒤 박제된 글(미션의 핵심)
-        if s.get("from_capture"):
-            signal_parts.append("🪦 삭제된 원본을 살아있을 때 박제")
-        # 업로드 진행 중('__pending__') 선점 마커는 '박제됨'으로 새어나가지 않게 제외
-        tx = s.get("arweave_tx_id")
-        if tx and tx != PENDING_MARKER:
-            signal_parts.append("🗄 Arweave 박제됨")
-
-        # HTML content 구성
-        body_html = (
-            body.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-        ).replace("\n", "<br/>")
-        parts_html = []
-        if signal_parts:
-            parts_html.append(f"<p><strong>{' · '.join(signal_parts)}</strong></p>")
-        parts_html.append(f"<p>{body_html}</p>")
-
-        cites = s.get("citations") or []
-        if cites:
-            cite_items = []
-            for c in cites:
-                uri = c.get("uri", "")
-                ctitle = c.get("title", uri)
-                cite_items.append(
-                    f'<li><a href="{_attr(uri)}">{xml_escape(ctitle)}</a></li>'
-                )
-            parts_html.append("<p>참고 출처:</p><ul>" + "".join(cite_items) + "</ul>")
-
-        if s.get("arweave_url"):
-            parts_html.append(
-                f'<p><a href="{_attr(s["arweave_url"])}">🗄 Arweave 영구 박제 원본 보기</a></p>'
-            )
-
-        content_html = "".join(parts_html)
-        published = s.get("created_at") or now_iso
-        entry_updated = s.get("archived_at") or s.get("created_at") or now_iso
-        summary_text = first_line[:200]
-
+    for story in stories:
+        sid = story["id"]
+        # 기존 독자의 읽음 상태를 유지하려고 ID는 종전 해시 주소를 쓴다.
+        entry_id = f"{root}/#story={sid}"
+        link = f"{root}/s/{sid}"
+        category = story.get("category") or "unknown"
+        text = " ".join((story.get("body") or "").split())
+        title = f"[{_LABELS.get(category, '기록')}] {text[:80]}" + ("…" if len(text) > 80 else "")
+        published = story.get("created_at") or now
         lines.extend([
             "  <entry>",
-            f"    <id>{xml_escape(entry_link)}</id>",
-            f"    <title>{xml_escape(entry_title)}</title>",
-            f'    <link href="{_attr(entry_link)}" rel="alternate" type="text/html"/>',
+            f"    <id>{xml_escape(entry_id)}</id>",
+            f"    <title>{xml_escape(title)}</title>",
+            f'    <link href="{_attr(link)}" rel="alternate" type="text/html"/>',
+            f'    <link href="{_attr(root)}/api/stories/{_attr(sid)}/evidence" rel="related" type="application/json"/>',
             f"    <published>{xml_escape(published)}</published>",
-            f"    <updated>{xml_escape(entry_updated)}</updated>",
+            f"""    <updated>{xml_escape(story.get("archived_at") or published)}</updated>""",
             f'    <category term="{_attr(category)}"/>',
-            f"    <summary>{xml_escape(summary_text)}</summary>",
-            f'    <content type="html">{xml_escape(content_html)}</content>',
+            f"    <summary>{xml_escape(text[:200])}</summary>",
+            f'    <content type="html">{xml_escape(_content(story))}</content>',
             "  </entry>",
         ])
-
     lines.append("</feed>")
-    return "\n".join(lines)
+    return _INVALID_XML.sub("", "\n".join(lines))
 
 
-def _xml_response(xml: str) -> Response:
-    return Response(content=xml, media_type="application/atom+xml; charset=utf-8")
-
-
-@router.get("/feed/all.xml")
-async def feed_all(request: Request):
-    db = get_db()
-    resp = (
-        db.table("stories")
-        .select("*")
-        .order("created_at", desc=True)
-        .limit(50)
-        .execute()
+def _feed(
+    request: Request, view: PublicView | Literal["extreme"], *, search: str | None = None,
+) -> Response:
+    root = public_origin(request)
+    label = _LABELS[view]
+    feed_url = f"{root}/feed/{view}.xml"
+    home_url = f"{root}/"
+    if search is not None:
+        params = urlencode({"view": view, "q": search})
+        feed_url = f"{root}/feed/search.xml?{params}"
+        home_url += "?" + params
+        if search:
+            label += f" · {search}"
+    elif view not in ("all", "extreme"):
+        home_url += "?view=" + view
+    try:
+        stories = read_feed_stories(get_db(), view, search or "")
+    except ArchiveUnavailable as exc:
+        raise HTTPException(503, "구독 목록을 불러오지 못했습니다.") from exc
+    return Response(
+        content=_make_atom(stories, root, feed_url, home_url, label),
+        media_type="application/atom+xml",
+        headers={"Cache-Control": "no-store" if search is not None else "public, max-age=120"},
     )
-    xml = _make_atom(
-        resp.data or [],
-        _base_url(request),
-        "all",
-        "Heart & Critique — 모든 이야기",
-        "커뮤니티 이야기와 출처를 모은 공개 기록",
-    )
-    return _xml_response(xml)
 
 
-@router.get("/feed/archived.xml")
-async def feed_archived(request: Request):
-    db = get_db()
-    resp = (
-        db.table("stories")
-        .select("*")
-        .not_.is_("arweave_tx_id", "null")
-        .neq("arweave_tx_id", PENDING_MARKER)  # 업로드 진행 중 글은 박제 피드에서 제외
-        .order("archived_at", desc=True)
-        .limit(50)
-        .execute()
-    )
-    xml = _make_atom(
-        resp.data or [],
-        _base_url(request),
-        "archived",
-        "Heart & Critique — 박제된 이야기",
-        "인간 투표로 Arweave에 영구 박제된 이야기",
-    )
-    return _xml_response(xml)
+@router.get("/feed/search.xml", response_class=Response)
+def feed_search(
+    request: Request, q: Annotated[str, Query(max_length=80)] = "", view: PublicView = "all",
+):
+    """특정 검색어나 공개 분류에 맞는 최근 글을 최대 50건 제공한다."""
+    return _feed(request, view, search=q.strip())
 
 
-@router.get("/feed/extreme.xml")
-async def feed_extreme(request: Request):
-    db = get_db()
-    resp = (
-        db.table("stories")
-        .select("*")
-        .in_("gap_score", ["extreme", "high"])
-        .order("created_at", desc=True)
-        .limit(50)
-        .execute()
-    )
-    xml = _make_atom(
-        resp.data or [],
-        _base_url(request),
-        "extreme",
-        "Heart & Critique — 언론 격차 큰 이야기",
-        "메이저 언론에는 안 보이지만 커뮤니티에서 회자되는 이야기 (검열 신호)",
-    )
-    return _xml_response(xml)
+@router.get("/feed/all.xml", response_class=Response)
+def feed_all(request: Request):
+    return _feed(request, "all")
 
 
-@router.get("/feed/deleted.xml")
-async def feed_deleted(request: Request):
-    db = get_db()
-    checks_resp = (
-        db.table("citation_checks")
-        .select("story_id")
-        .eq("status", "deleted")
-        .execute()
-    )
-    story_ids = list({c["story_id"] for c in (checks_resp.data or []) if c.get("story_id")})
-    stories = []
-    if story_ids:
-        resp = (
-            db.table("stories")
-            .select("*")
-            .in_("id", story_ids)
-            .order("created_at", desc=True)
-            .limit(50)
-            .execute()
-        )
-        stories = resp.data or []
-    xml = _make_atom(
-        stories,
-        _base_url(request),
-        "deleted",
-        "Heart & Critique — 출처가 사라진 이야기",
-        "원본 글이 이미 삭제·차단되어 사라지는 중인 이야기 (박제 가치 큼)",
-    )
-    return _xml_response(xml)
+@router.get("/feed/archived.xml", response_class=Response)
+def feed_archived(request: Request):
+    return _feed(request, "archived")
+
+
+@router.get("/feed/extreme.xml", response_class=Response)
+def feed_extreme(request: Request):
+    return _feed(request, "extreme")
+
+
+@router.get("/feed/deleted.xml", response_class=Response)
+def feed_deleted(request: Request):
+    return _feed(request, "deleted")

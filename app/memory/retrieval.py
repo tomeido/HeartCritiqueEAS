@@ -14,9 +14,7 @@ def recall_agent(
     public_only: bool = True,
 ) -> dict[str, Any]:
     repo = repository or get_repository()
-    memories = repo.list_memories(participant_id=agent_id, limit=limit)
-    if public_only:
-        memories = [memory for memory in memories if memory["visibility"] == "public"]
+    memories = repo.list_memories(participant_id=agent_id, limit=limit, public_only=public_only)
     return {
         "agentId": agent_id,
         "memoryCount": len(memories),

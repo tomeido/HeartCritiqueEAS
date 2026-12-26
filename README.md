@@ -1,24 +1,72 @@
-# Heart & Critique (EAS-free Web2.5 Edition)
+# Heart & Critique
 
-한국 커뮤니티의 공개 이야기를 읽고, 출처의 변화를 확인하고, 투표로 보존할 기록을 선택하는 아카이브입니다.
+한국 커뮤니티에 올라온 이야기를 찾아 읽고, 참고한 출처가 지금도 열리는지 확인하고, 함께 보존할 글에 투표하는 공개 아카이브입니다.
 
-> Supabase 없이도 돌아갑니다 — `SUPABASE_*` 를 비워두면 **내장 로컬 DB(기본 엔진: Rust 재작성 SQLite 인 [Turso Database](https://github.com/tursodatabase/turso)) + 게스트 인증**으로 자동 폴백됩니다([5-1b 참고](#1-b-supabase-없이-실행-로컬-모드--rust-db-엔진)). 기존 Supabase 데이터는 `scripts/migrate_supabase_to_local.py` 로 통째로 이전할 수 있습니다.
+[아카이브 열기](https://domeido.asuscomm.com/) · [선행 모아 보기](https://domeido.asuscomm.com/?view=kindness) · [보존된 글](https://domeido.asuscomm.com/?view=archived) · [가볍게 읽기](https://domeido.asuscomm.com/read) · [AI 연동 안내](docs/AGENT_GUIDE.md) · [API 문서](https://domeido.asuscomm.com/docs)
 
-## TheWitness v0.1
+![가상의 예시로 실행한 아카이브 화면. 검색창, 선행과 비판 분류, 출처 상태와 보존 투표 수가 보입니다.](docs/images/reader.png)
 
-AINSpace 주민형 archivist로의 전환을 위한 첫 vertical slice가 함께 제공됩니다. 현재
-`/.well-known/agent.json`은 A2A v1 Agent Card를, `/a2a`는 TheWitness JSON-RPC endpoint를
-제공합니다. Event/Memory 분리, deterministic significance, Recall, daily Chronicle과
-5개 SQLite 테이블이 구현되어 있으며 기존 이야기 조회 및 투표와 독립적으로 작동합니다.
+## 처음 방문했다면
 
-실행 및 메시지 예시는 [`docs/THEWITNESS.md`](docs/THEWITNESS.md)를 참고하세요.
+- **찾아 읽기** · `/` 키로 검색창을 열고 본문이나 해설에서 단어를 찾으세요. 분류와 정렬은 전체 공개 기록에 적용됩니다. `무작위 한 편`은 현재 조건에 맞는 모든 글에서 한 편을 고릅니다.
+- **출처 확인하기** · 글 아래의 `기록`을 누르면 최초 발견 시각과 마지막 확인 시각, HTTP 응답을 볼 수 있습니다. 삭제 신호만으로 글이 사라진 원인은 알 수 없습니다.
+- **다시 읽기** · 책갈피를 눌러 이 브라우저에 글 번호를 최대 100개 저장합니다. `Esc` 또는 뒤로 가기로 목록에 돌아옵니다. 로그인은 필요 없습니다.
+- **함께 읽기** · `목록 공유`는 검색어·분류·정렬을, `인용 복사`는 발췌문·발행일·글 링크·출처 관측 정보를 복사합니다. 검색 후 `구독`을 열면 같은 조건에 맞는 최근 글을 Atom 리더로 받을 수 있습니다. 검색어가 주소에 포함됩니다.
+- **보존에 참여하기** · 글을 읽고 투표 설명을 확인한 뒤 직접 결정하세요. 보존본에는 투표 계정 ID가 포함될 수 있습니다. 네트워크에 따라 보존 기간이 다릅니다. [투명성 안내](docs/TRANSPARENCY.md)
 
----
+## AI 에이전트에서 이용하기
+
+MCP 클라이언트에서 Streamable HTTP를 선택하고 서버 주소로 `https://domeido.asuscomm.com/mcp`를 추가하세요. 공개 조회에 API 키가 필요 없습니다. 두 도구 `search`와 `fetch`로 검색에서 출처 확인까지 진행할 수 있습니다.
+
+> 선행 기록 3편을 찾고 각 글의 링크, 참고 출처 상태와 마지막 확인 시각을 표로 보여 줘. 삭제 이유를 추측하지 말아 줘.
+
+OpenAPI를 가져오는 도구에는 [읽기 전용 명세](https://domeido.asuscomm.com/openapi-public.json)를 등록하세요. 검색과 인용 조회 두 가지만 포함합니다.
+
+[기계용 안내](https://domeido.asuscomm.com/llms.txt) · [A2A 카드](https://domeido.asuscomm.com/.well-known/agent-card.json) · [검색 예시](https://domeido.asuscomm.com/api/search?view=kindness&limit=3) · [전체 OpenAPI](https://domeido.asuscomm.com/openapi.json)
+
+## 내 컴퓨터에서 체험하기
+
+저장소 루트에서 Docker 또는 Python 중 하나를 선택하세요. 체험용 서버는 가상의 글 6건과 투표를 메모리에만 두며 운영 DB, 수집기, 외부 업로더를 사용하지 않습니다.
+
+### Docker Compose
+
+```bash
+docker compose -f compose.demo.yml up --build
+```
+
+운영 앱과 별도 프로젝트로 실행하며 내 컴퓨터에서만 접속할 수 있습니다. 8080번 포트를 사용 중이면 명령 앞에 `DEMO_PORT=8090`을 붙이세요. 종료 후 컨테이너도 지우려면 `docker compose -f compose.demo.yml down`을 실행하세요.
+
+### Python 3.12
+
+`venv`와 `pip`가 필요합니다. Debian 또는 Ubuntu에서 `ensurepip` 오류가 나면 Python 버전에 맞는 `python3-venv` 패키지를 설치하거나 위의 Docker 명령을 사용하세요.
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m scripts.demo
+```
+
+### 데모 둘러보기
+
+[로컬 데모 열기](http://127.0.0.1:8080/) → `도서관` 검색 → 결과 2건 중 `삭제 신호` 선택 → `기록` 열기. `Ctrl+C`로 종료합니다. 브라우저에 저장한 책갈피는 다음 실행에도 남습니다.
+
+서버를 실행한 채 다른 터미널에서 같은 Python 가상환경을 활성화하면 REST, A2A, MCP가 같은 인용 정보를 주는지 확인할 수 있습니다.
+
+```bash
+python -m scripts.check_agents --query 도서관
+```
+
+Python에서 포트를 바꾸려면 `python -m scripts.demo --port 8090`과 `python -m scripts.check_agents --url http://127.0.0.1:8090`을 사용하세요. Docker만 설치했다면 [REST 예시](docs/AGENT_GUIDE.md#rest)로 확인할 수 있습니다.
 
 ## 1. 공개 기록과 비공개 원문
 
-공개 목록은 `stories`의 기존 기록을 보여 줍니다. 검색과 공유, 투표, 출처 재검사와 서명 검증을 지원합니다.
-새 원문과 이미지는 별도의 비공개 저장소에 보관합니다. 원본 사이트에서 삭제되어도 공개 이야기로 전환하지 않습니다.
+공개 화면과 에이전트 도구가 읽는 자료는 `stories`에 있는 기록과 그 출처의 관측 정보입니다. 새로 수집한 원문·HTML·이미지는 별도 저장소에 비공개로 보관합니다. 원본 사이트에서 글이 삭제되어도 자동으로 공개 글로 전환하지 않습니다. 새로 설치한 일반 서버의 공개 목록은 비어 있을 수 있습니다.
+
+TheWitness는 공개 글을 검색하고 별도 DB에서 이벤트와 기억을 관리합니다. `SEARCH`와 `FETCH`는 기억을 저장하지 않습니다. 이벤트 저장·회상과 날짜별 연대기는 [TheWitness 안내](docs/THEWITNESS.md)에 설명되어 있습니다.
+
+[설치와 배포](#5-실행-및-개발-가이드-getting-started) · [테스트](#7-테스트-testing) · [환경 변수](#4-환경-변수-설정-environment-variables) · [수집과 보관 운영](docs/COMMUNITY_ARCHIVING_OPERATIONS.md)
+
 ---
 
 ## 2. 시스템 아키텍처 (Architecture)
@@ -35,13 +83,13 @@ AINSpace 주민형 archivist로의 전환을 위한 첫 vertical slice가 함께
 [Trigger] 특정 사건의 'Approve' 투표수가 임계값(Threshold)을 달성하는 순간
    │
    ▼
-[Crypto Agent Worker] 
+[Crypto Agent Worker]
    1. 해당 사건 데이터 + 인간 투표 로그를 JSON 데이터셋으로 묶음
    2. 에이전트의 프라이빗 키로 데이터셋에 암호화 서명(Sign) 추가
-   3. Irys(구 Bundlr) SDK를 사용하여 Arweave에 영구 박제 (가스비 대납)
+   3. Irys(구 Bundlr) SDK를 사용하여 보존본 업로드 (devnet 임시 보관, mainnet 영구 보관)
    │
    ▼
-[Frontend UI] 박제가 완료되면 아위브 트랜잭션 ID(Tx ID) 링크를 화면에 영구 노출
+[Frontend UI] 박제가 완료되면 네트워크와 트랜잭션 ID 링크를 표시
 ```
 
 ### 디렉토리 구조 (Directory Structure)
@@ -51,13 +99,17 @@ Docker
 ├── app (Python/FastAPI :8000)
 │   ├── main.py               # FastAPI 진입점 + JSON-RPC A2A 엔드포인트
 │   ├── routers/
-│   │   ├── stories.py        # GET /api/stories[/{id}]
+│   │   ├── stories.py        # 공개 탐색, 저장함과 개인 투표 목록
+│   │   ├── agents.py         # 검색 및 인용 API와 llms.txt
+│   │   ├── discovery.py      # 글별 공유 페이지와 사이트맵
 │   │   ├── votes.py          # POST /api/vote/{id}, GET /api/vote/{id}/status
 │   │   ├── auth.py           # POST /api/auth/guest — 로컬 모드 게스트 신원 발급(Supabase 모드에선 404)
 │   │   ├── stats.py          # GET /api/stats (대시보드 통계)
 │   │   ├── feed.py           # GET /feed/*.xml (Atom 피드: all/archived/extreme/deleted)
 │   │   └── transparency.py   # GET /api/transparency(정책 스냅샷), GET /api/verify/{id}(서명 검증)
 │   └── services/
+│       ├── story_reader.py   # 웹, 피드, 에이전트의 공통 공개 조회
+│       ├── public_urls.py    # 인용 주소와 출처 링크 검증
 │       ├── originality.py    # 원글 선별 기준
 │       ├── collector.py      # 선제 수집기 — RSS로 화제글 미리 캡처(본문+해시+삭제확률) → 삭제 감시
 │       ├── preservation.py   # HTML·이미지 로컬 저장 및 무결성 검증
@@ -92,18 +144,15 @@ Docker
 - `GET /api/stories`에서 목록을 검색하고 `GET /api/stories/{id}`에서 본문과 출처 상태를 확인합니다.
 - `POST /api/recheck/{id}`로 기존 공개 글의 출처를 다시 살펴볼 수 있습니다.
 
-### 2) 투표 & 동적 임계값 (Threshold)
-- 사용자가 구글 소셜 로그인 후 찬성(Approve) 투표를 누릅니다.
-  - **로컬(SQLite) 모드**에선 로그인 대신 **게스트 신원**이 자동 발급됩니다: 프론트가 `POST /api/auth/guest`로 HMAC 서명 토큰을 받아 localStorage에 보관하고 같은 Bearer 경로로 투표합니다(중복 투표는 동일하게 DB UNIQUE로 차단, 401 시 1회 자동 재발급). 게스트 신원은 브라우저 단위라 OAuth만큼 강하지 않습니다 — 공개 운영엔 Supabase 모드 권장.
-- **박제 임계값(Threshold)**:
-  - 기본값은 `VOTE_THRESHOLD` (기본값: **3**). 단일 출처는 [services/threshold.py](file:///home/tomeido/HeartCritiqueEAS/services/threshold.py)의 `DEFAULT_THRESHOLD`입니다.
-  - `DYNAMIC_THRESHOLD=true`로 활성화 시 활성 투표자 수에 비례하여 동적으로 조정됩니다.
-  - 검열 신호(출처 글 삭제 감지, 언론 보도 격차 발생 등)가 감지되면 임계값이 최저 1표까지 낮아져, 본문이 완전히 사라지기 전에 박제되도록 유도합니다.
+### 2) 투표와 보존 기준
 
-### 3) 암호화 서명 및 Arweave 박제 (Irys)
-- 투표수가 임계값에 도달하는 즉시 백그라운드에서 `archive_story()`가 트리거됩니다.
-- 에이전트의 개인키(`AGENT_PRIVATE_KEY`)를 통해 ECDSA 서명(secp256k1 SHA-256)을 생성하여 데이터 신뢰성을 보장합니다.
-- Node.js 기반의 `uploader` 컨테이너가 Irys SDK를 사용해 데이터를 Arweave에 업로드하고 트랜잭션 ID(Tx ID)를 받아 Supabase에 반영합니다.
+- Supabase 모드에서는 Google 로그인 후 투표합니다. 로컬 모드에서는 첫 투표 시 `POST /api/auth/guest`로 브라우저용 토큰을 발급합니다. 브라우저를 바꾸거나 저장소를 지우면 같은 사람이 새 신원을 만들 수 있습니다.
+- 기본 기준은 `VOTE_THRESHOLD` 3표입니다. 활성 투표자 수와 발행량 보정은 [임계값 코드](services/threshold.py)와 [실시간 설정](https://domeido.asuscomm.com/api/transparency)에서 확인할 수 있습니다.
+- 이전에 열렸던 출처가 이후 HTTP 404·410 또는 403으로 응답하면 기준이 낮아질 수 있습니다. 첫 검사부터 보이지 않는 글과 본문 패턴만으로 추정한 삭제 신호는 기준을 낮추지 않습니다.
+
+### 3) 서명과 보존
+
+기준에 도달하면 `archive_story()`가 글·출처 확인 기록·투표 로그를 묶어 서명하고 Irys 업로더로 전달합니다. 서명 검증으로 보존본이 바뀌었는지 확인할 수 있습니다. 글에 실린 주장의 사실 여부는 별도로 확인해야 합니다. 고정 서명 키가 없으면 투표까지 가능하며 업로드는 건너뜁니다.
 
 ### 4) 선제 수집 & 삭제 감시 (Collector + Tracker) — "사라지기 전에 잡는다"
 - `COLLECTOR_ENABLED=true`이면 RSS와 공개 목록에서 발견한 URL을 영속 대기열에 넣고 원문을 확인합니다.
@@ -126,24 +175,20 @@ Docker
 ### 5) Wayback Machine 위임 박제 (Wayback)
 - `WAYBACK_ENABLED=true` 설정 시 작동합니다.
 - 수집된 출처 URL을 Internet Archive(IA)의 Save Page Now API에 대기열(Queue) 형태로 위임 요청합니다.
-- 이를 통해 크롤링 차단 우회 및 공인된 외부 스냅샷 링크(`archive_url`)를 확보하고, 스토리 조회 시 제공합니다.
+- 외부 보관에 성공한 출처에는 Internet Archive 보관본 링크(`archive_url`)를 표시합니다.
 
-### 6) 글 공유 & 영수증 내보내기 (Frontend Share / Export)
+### 6) 공유, 인용, 영수증
 
-별도 백엔드 없이 **클라이언트 사이드(`static/index.html`)에서만** 동작하는 두 가지 내보내기 기능입니다.
+- `/read`에서 자바스크립트 없이 검색, 분류 선택, 정렬, 페이지 이동을 할 수 있습니다. 한 페이지에 최대 20건을 표시합니다.
+- `/s/{id}`는 글별 미리보기 제목과 공개 본문·참고 링크를 제공합니다. 자바스크립트를 켠 브라우저에서는 `/#story={id}`의 상세 화면을 엽니다. `/sitemap.xml`에는 공개 글과 목록 주소가 포함됩니다.
+- `인용 복사`에는 날짜, 글 주소, 출처와 확인 시각이 포함됩니다. 보존된 글에는 서명 검증 주소도 붙습니다.
+- `영수증`은 브라우저의 캔버스에서 PNG 사본을 만듭니다. QR 인코더는 버튼을 누를 때 jsDelivr에서 지연 로드합니다. 코드를 만들 수 없으면 주소를 표시합니다.
 
-- **🔗 공유**: 각 글마다 OG 미리보기가 붙는 영속 링크 `/s/<id>`를 복사하거나 네이티브 공유 시트로 전달합니다. 주소창은 글을 열 때 `#story=<id>`로 동기화되어 새로고침·뒤로가기·딥링크가 가능합니다.
-- **🧾 영수증**: 글을 *영수증 형태의 PNG 이미지*로 저장합니다. 외부 렌더 라이브러리 없이 **순수 `<canvas>`**로 그립니다.
-  - **상단 QR 코드** — 박제된 글이면 *Arweave 영구 원본*(`gateway.irys.xyz`/devnet) 주소를, 아직 박제 전이면 *글 영속링크*(`/s/<id>`)를 가리킵니다. QR 아래에 해당 URL을 텍스트로도 인쇄합니다.
-  - **하단 본문** — 글 내용을 영수증체 작은 글씨로(한글 글자 단위 자동 줄바꿈) 출력하고, 그 위에 메타 영수증 행(분류·발행일·글번호·출처/삭제 수·박제 Tx 또는 투표 현황·체인)과 가짜 바코드·위아래 절취선(톱니)을 그려 실제 영수증 질감을 냅니다.
-  - **QR 인코더**(`qrcode-generator`)는 버튼 클릭 시점에 jsdelivr CDN에서 **1회 지연 로드**하며 **SRI 해시로 고정**(변조 시 실행 거부)합니다. 로드/생성에 실패하면 QR 대신 링크 박스로 우아하게 폴백합니다.
-  - **저장 방식**: 데스크톱은 `<a download>`로 바로 다운로드, 터치 기기(특히 iOS)는 파일 공유 시트(`navigator.share({files})`)로 사진·파일에 저장합니다.
-  - **안전장치**: 동시 호출 차단, 본문 줄 수 클램프(브라우저 캔버스 32767px 한계 회피), QR 입력 길이 가드, `toBlob→toDataURL` 폴백.
+### 7) 검색과 구독
 
-### 7) 이야기 검색 (Search)
-- 목록 헤더의 🔍 검색창에 키워드를 입력하면 (로드된 목록이 아니라) **전체 아카이브를 서버에서 검색**합니다(`GET /api/stories?q=`). 본문(`body`)과 시적 사유(`poetic_reason`)를 대소문자 무시 **부분일치**로 매칭합니다.
-- 입력 문자열은 PostgREST 필터 구조 문자(`* % _ , ( ) \ "`)를 제거(`_sanitize_search`)해 **필터 인젝션·와일드카드 누수를 차단**한 뒤 `or_(body.ilike.*kw*,poetic_reason.ilike.*kw*)`로 질의합니다.
-- 프론트엔드는 300ms 디바운스(+Enter 즉시 실행)로 호출하며, 결과 수·빈 결과 안내·지우기(✕)를 표시합니다. 기존 카테고리 필터 칩은 검색 결과 위에 그대로 적용됩니다.
+`GET /api/stories`는 본문(`body`)과 해설(`poetic_reason`)에서 최대 80자의 부분 문자열을 찾습니다. 검색, 분류, 정렬을 먼저 적용한 뒤 `offset`과 `limit`만큼 반환합니다. 필터에 맞는 글의 총수는 `X-Total-Count` 헤더에 있습니다.
+
+`GET /feed/search.xml?view=kindness&q=도서관`처럼 공개 분류와 검색어를 함께 구독할 수 있습니다. 피드는 최근 50건을 제공합니다. 공개 검색어를 공유하기 전에 개인정보가 들어 있는지 확인하세요.
 
 ### 8) 아카이브 가치 선별 (Archival Value Scoring)
 - `services/value.py`가 **"사라지면 아까운 정도"를 0~10 결정적 점수**로 평가합니다(기준 연구: `docs/ARCHIVAL_CRITERIA.md` — 셸렌버그 증거/정보가치, 유일성, DocNow 윤리 하한). 1인칭 직접 경험·물증(녹취/영수증/CCTV)·공익 제보(실명+고발)·내부고발·소비자 안전·목격 미담은 가산, 질문글·기사 펌글·한 줄 글은 감산됩니다.
@@ -172,17 +217,20 @@ Docker
 - 출처 삭제 감시의 CPU 핫패스(가시텍스트 추출 + 삭제/차단/봇 패턴 매칭)를 Rust(`hc_native`, PyO3 + regex crate)로 가속: 실측 **8배**(80KB 페이지 14.8ms→1.9ms), GIL 해제 실행으로 async 이벤트 루프 스톨 제거.
 - 탐지 패턴의 단일 출처는 여전히 `tracker.py`의 `re.compile` — `.pattern` 문자열을 그대로 전달하므로 패턴 수정이 자동 반영됩니다. `hc_native` 미설치·패턴 비호환·`NATIVE_TEXT_ENABLED=false`면 **동작 동일한 파이썬 폴백**으로 조용히 전환됩니다(패리티는 `tests/test_nativetext.py`의 픽스처+퍼즈 200케이스가 고정).
 
-### 13) 개인 아카이브
-- **🗳 내 투표(`GET /api/my/votes`)**: 로그인 계정으로 투표한 글만 모아 보는 개인 아카이브 필터 — 내 결단이 박제로 남는 과정을 추적할 수 있습니다.
+### 13) 개인 목록
+
+- 저장함은 이 브라우저의 `localStorage`에 공개 글 ID만 보관합니다. 열 때 `POST /api/stories/lookup`으로 현재 본문을 가져옵니다. 기기 간 동기화는 제공하지 않습니다.
+- 내 투표는 `GET /api/stories?view=mine`과 본인의 Bearer 토큰으로 조회합니다. 두 개인 목록은 공유 주소와 구독에서 빠집니다. 기존 `GET /api/my/votes`도 지원합니다.
 
 ---
 
 ## 4. 환경 변수 설정 (Environment Variables)
 
-프로젝트를 실행하려면 루트 디렉토리에 `.env` 파일을 만들고 아래 변수들을 설정해야 합니다.
+Docker Compose는 저장소 루트의 `.env`를 읽습니다. 처음 설치할 때만 `.env.example`을 복사하고, 운영 키를 저장소에 올리지 마세요. 데모에는 파일이 필요 없습니다.
 
 | 변수명 | 필수 여부 | 기본값 | 설명 |
 |---|---|---|---|
+| `PUBLIC_BASE_URL` | 공개 MCP 사용 시 | 비어 있음 | 경로를 제외한 HTTPS 주소. 예시 `https://archive.example.org`. 공유·피드·카드의 기준 주소와 MCP에 허용할 호스트를 지정합니다. 빈 값일 때 MCP는 루프백에서만 동작합니다. |
 | `SUPABASE_URL` | 선택 | - | Supabase 프로젝트 URL. **미설정 시 SQLite 로컬 백엔드 + 게스트 인증으로 자동 폴백** (아래 'Supabase 없이 실행' 참고) |
 | `SUPABASE_ANON_KEY` | Supabase 사용 시 | - | 클라이언트(프론트엔드)용 Supabase Anon Key |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase 사용 시 | - | 서버 사이드 관리자 권한용 Service Role Key |
@@ -191,7 +239,7 @@ Docker
 | `LOCAL_DB_ENGINE` | 선택 | 자동(`turso`) | 로컬 모드 저장 엔진: `turso`(Rust, pyturso) 또는 `sqlite`(C stdlib). pyturso 미설치 시 자동 `sqlite` 폴백 — 파일 포맷이 같아 두 엔진이 한 파일을 공유 |
 | `GUEST_TOKEN_SECRET` | 선택 | 자동 생성 | 게스트 토큰 HMAC 비밀키. 미설정 시 데이터 디렉터리 `guest_secret` 파일에 자동 생성·영속 |
 | `GUEST_RATELIMIT_PER_IP` | 선택 | `10` | 게스트 신원 발급(로컬 모드) IP당 윈도우 내 상한 |
-| `AGENT_PRIVATE_KEY` | **필수** | - | 에이전트 Ethereum 개인키 (서명 및 Irys 가스비 대납용) |
+| `AGENT_PRIVATE_KEY` | 보존본 업로드 시 | - | 에이전트 Ethereum 개인키 (서명 및 Irys 가스비 대납용) |
 | `IRYS_NETWORK` | 선택 | `devnet` | `devnet`(약 60일 임시 저장) 또는 `mainnet`(영구 저장, 가스비 소모). `devnet` 모드 시 UI에 임시 배지가 표시됩니다. |
 | `VOTE_THRESHOLD` | 선택 | `3` | 박제 트리거에 필요한 기본 투표수 |
 | `DYNAMIC_THRESHOLD` | 선택 | `true` | 활성 투표자 수 및 검열 신호에 따라 임계값 동적 변동 여부 |
@@ -217,11 +265,11 @@ Docker
 
 ### 1) 빠른 시작 (Docker Compose)
 
-가장 간단하게 시스템을 실행하는 방법입니다. FastAPI 백엔드, Node.js 업로더, DB(Supabase 또는 내장 로컬 DB — 기본 Rust 엔진)가 유기적으로 연결됩니다. Supabase 를 쓰지 않을 거라면 2번(스키마 실행) 단계를 건너뛰고 [1-b](#1-b-supabase-없이-실행-로컬-모드--rust-db-엔진)를 따르세요.
+먼저 데모에서 동작을 확인하고, 영속 DB와 업로더가 필요할 때 Compose를 사용하세요. 로컬 DB에서는 아래 2번을 건너뜁니다. 외부에 공개한다면 `PUBLIC_BASE_URL`을 지정하고 프록시에서 원래 `Host`를 전달하세요.
 
 ```bash
 # 1. 환경변수 파일 생성 및 작성
-cp .env.example .env
+test -e .env || cp .env.example .env
 
 # 2. Supabase SQL Editor 에서 아래 스키마 스크립트들을 순서대로 실행 (멱등성 보장)
 # - supabase_schema.sql
@@ -256,12 +304,12 @@ Supabase 프로젝트가 없어도 전체 기능이 동작합니다. `.env` 에�
   참고: turso 엔진은 DB 파일을 프로세스 단위로 독점 잠금하므로 앱 가동 중에는 다른 프로세스가
   같은 파일을 열 수 없습니다 — 가동 중 점검은 파일 사본을 떠서 하세요(사본은 stdlib sqlite3 로도 열림).
 - **인증**: Google OAuth 대신 **게스트 인증**이 켜집니다. 브라우저가 `POST /api/auth/guest` 로
-  HMAC 서명 토큰을 받아 투표합니다(UI 우측 상단에 '게스트' 배지 표시).
+  첫 투표 시 HMAC 서명 토큰을 받습니다.
   게스트 신원은 브라우저 단위라 OAuth 만큼 중복투표에 강하지 않습니다.
 - **백그라운드 루프**(tracker/collector/cleanup)와 박제(Irys)·검증(/api/verify)은 그대로 동작합니다.
 
 ```bash
-cp .env.example .env      # SUPABASE_* 는 비워두고 서명·보존 설정 확인
+test -e .env || cp .env.example .env      # SUPABASE_* 는 비워두고 서명·보존 설정 확인
 docker compose up -d      # ./data 볼륨에 DB 파일 영속
 ```
 
@@ -304,9 +352,22 @@ node index.js
 
 ## 6. 운영 및 모니터링 (Operations)
 
-- **단일 프로세스 실행 권장**: 백그라운드 스케줄러(Collector, Tracker, Cleanup) 및 인메모리 캐시/레이트리밋 구조로 인해 `--workers 1`로 실행되어야 합니다. 수평 확장이 필요할 경우 백그라운드 루프를 독립된 컨테이너로 분리하십시오.
-- **디재스터 복구 및 DB 초기화**: `supabase_schema.sql`은 멱등하게 설계되어 재실행해도 기존 데이터를 덮어쓰지 않습니다. DB를 완전히 초기화하려면 [supabase_reset.sql](file:///home/tomeido/HeartCritiqueEAS/supabase_reset.sql)을 실행하십시오. (🚨 주의: 데이터 영구 삭제) **로컬(SQLite) 모드**의 초기화는 컨테이너 중지 후 `./data/heartcritique.db`(및 WAL 파일)를 삭제하면 됩니다 — `data/guest_secret`까지 지우면 기존 게스트 토큰도 무효화됩니다.
+- 백그라운드 수집과 추적 작업이 중복으로 실행되지 않도록 `--workers 1`을 사용하세요. 수평 확장이 필요하면 백그라운드 루프를 별도 컨테이너로 분리하세요.
+- **데이터 초기화에 주의하세요.** [supabase_reset.sql](supabase_reset.sql)은 데이터를 삭제합니다. 로컬 DB와 WAL 파일을 다룰 때는 컨테이너를 중지하고 백업을 먼저 확인하세요. `data/guest_secret`을 지우면 기존 게스트 토큰도 무효화됩니다.
 - 게스트 신원 발급과 출처 재검사·보존 기록 검증에는 IP별 요청 한도가 적용됩니다. 설정은 `.env.example`을 참고하세요.
+
+### 어떤 기능이 쓰이는지 확인하기
+
+서버에서 최근 7일 동안 남아 있는 Uvicorn 접근 로그를 기능별로 집계합니다. Python 표준 라이브러리만 사용합니다.
+
+```bash
+docker compose logs --no-color --no-log-prefix --since 168h app | python3 -m scripts.usage_report
+```
+
+- 첫 화면, 목록 검색, 글 상세, 공유 링크, 구독, 인용 API, MCP, A2A의 **HTTP 요청 수**와 응답 상태를 확인할 수 있습니다. `--json`을 마지막에 추가하면 같은 기간의 결과를 다른 주와 비교할 수 있습니다.
+- 집계 결과에는 IP, 검색어, 글 번호를 넣지 않습니다. 원본 접근 로그에는 이런 정보가 포함될 수 있으니 공유할 때는 집계 결과만 사용하세요.
+- `/health`와 `/api/stats`는 제외합니다. 봇, 배포 점검, 목록 자동 갱신, 재시도는 포함되며 컨테이너 교체나 로그 순환으로 이전 요청이 빠질 수 있습니다. 이 수치로 고유 방문자 수나 구독자 수를 알 수 없습니다.
+- MCP 집계에는 연결 초기화와 도구 목록 조회도 포함됩니다. A2A는 검색과 이벤트 요청을 합산합니다. HTTP 200 응답에도 프로토콜 오류가 포함될 수 있습니다. 실제 검색과 인용 확인에는 [연동 점검](docs/AGENT_GUIDE.md#자체-서버-연결-점검)을 사용하세요.
 
 ---
 
@@ -333,9 +394,9 @@ TCP/UDP 소켓 생성과 `getaddrinfo`·`gethostbyname` 조회를 차단합니�
 
 `tests/conftest.py`는 앱을 import하기 전에 `.env` 로딩을 끄고, 상속된 DB·인증·외부 서비스
 설정을 테스트용으로 덮어씁니다. 기본 DB와 Witness DB는 메모리를 사용하고, 게스트 인증은
-고정된 테스트 값을 사용하며 서명키·외부 서비스 키와 백그라운드 작업은 비활성화합니다.
+고정된 테스트 값을 사용하며 서명키·외부 서비스 키와 백그라운드 작업은 비활성화합니다. 원문 보관 테스트에는 임시 디렉터리를 사용합니다.
 따라서 일반 `python -m pytest -q`에도 이 격리가 적용됩니다. dotenv 차단을 지원하는
-`python-dotenv>=1.2`는 개발 의존성으로 지정합니다. 개별 테스트는 fixture/monkeypatch로
+`python-dotenv>=1.2`는 런타임과 개발 환경에서 사용합니다. 개별 테스트는 fixture/monkeypatch로
 필요한 설정을 바꿀 수 있으며, `NATIVE_TEXT_ENABLED`는 보존해 비활성화된 native 검증이
 필수 CI에서 실패하도록 합니다.
 `tests/test_test_environment.py`는 빈 환경과 합성 설정을 주입한 하위 pytest에서 수집 단계부터 이 동작을 검증합니다.
@@ -373,46 +434,51 @@ node --check uploader/index.js
 `tests/test_required_backends.py`는 두 skip 경로를 실제 pytest 종료 코드로 검증합니다.
 필수 검증을 건너뛴 결과를 성공으로 보고하지 않도록 CI에서 이 옵션을 항상 사용합니다.
 위 재현 명령은 테스트 공통 격리에 더해 상속 환경 전체를 비워 기타 로컬 튜닝 설정도 제외합니다.
-Node 문법 검사는 npm 설치나 업로더 실행이 필요하지 않으며, 브라우저 UI 검증은 포함하지 않습니다.
 
----
+브라우저 회귀 테스트는 CI의 `browser` 작업에서도 실행합니다. `test_archive_ui.py`는 임의의 루프백 포트에서 예시 서버를 띄운 뒤 자동으로 종료합니다. Chromium에서는 실제 클립보드를 검사하고 Firefox와 WebKit에서는 클립보드에 전달하는 문자열을 검사합니다.
+
+```bash
+python -m pip install 'playwright>=1.48,<2'
+python -m playwright install --with-deps chromium firefox webkit
+python test_ui.py
+python test_sources_ui.py
+python test_archive_ui.py
+python test_archive_ui.py --browser firefox
+python test_archive_ui.py --browser webkit
+```
 
 ## 8. 주요 API 엔드포인트 (API Reference)
 
-- **스토리 목록 조회** (`q`로 본문·시적 사유 부분일치 검색, `limit`으로 개수 조절)
-  ```bash
-  curl http://localhost:8000/api/stories
-  curl "http://localhost:8000/api/stories?q=택시&limit=200"   # 키워드 검색(전체 아카이브 대상)
-  ```
-- **대시보드 통계 집계**
-  ```bash
-  curl http://localhost:8000/api/stats
-  ```
-- **게스트 신원 발급 + 투표 (로컬 모드 전용 — Supabase 모드에선 404)**
-  ```bash
-  TOKEN=$(curl -s -X POST http://localhost:8000/api/auth/guest | python3 -c "import sys,json;print(json.load(sys.stdin)['token'])")
-  curl -X POST http://localhost:8000/api/vote/<story_id> -H "Authorization: Bearer $TOKEN"
-  ```
-- **투명성 스냅샷 / 박제 검증 / 글 공유 링크**
-  ```bash
-  curl http://localhost:8000/api/transparency          # 지금 적용 중인 정책·가중치
-  curl http://localhost:8000/api/verify/<story_id>     # 서명 검증 + DB 본문 대조 (/api/recheck 와 per-IP 레이트리밋 공유)
-  curl -i http://localhost:8000/s/<story_id>           # OG 미리보기 + SPA 리다이렉트 (5분 공용 캐시)
-  ```
-- 수집 사이트와 최근 보존 결과는 `GET /api/sources`에서 확인합니다. 별도의 TheWitness 메시지 API는 [TheWitness 안내](docs/THEWITNESS.md)를 참고하세요.
+아래 경로는 서버 주소 뒤에 붙입니다. 데모 기본 주소는 `http://127.0.0.1:8080`, 일반 설치는 `http://localhost:8000`입니다.
+
+| 요청 | 용도 |
+|---|---|
+| `GET /api/search?query=도서관&limit=3` | 에이전트용 발췌, 인용 주소, `total`, `next_offset` |
+| `GET /api/stories/{id}/evidence` | 공개 본문과 출처별 관측 정보 |
+| `GET /read?q=도서관` | 자바스크립트 없이 탐색할 수 있는 HTML 목록 |
+| `GET /api/stories?q=도서관&view=kindness&sort=oldest&offset=0&limit=25` | 웹 목록. 기본 50건, 최대 200건 |
+| `GET /api/stories/{id}` | 본문, 출처, 투표 기준 |
+| `GET /api/sources`, `GET /api/stats` | 수집 대상 및 운영 통계 |
+| `GET /api/transparency`, `GET /api/verify/{id}` | 보존 정책과 서명 검증 |
+| `GET /feed/{all,archived,deleted,extreme}.xml` | 전체·보존·삭제 신호·언론 보도 격차별 Atom 구독 |
+| `GET /llms.txt`, `GET /openapi-public.json` | 에이전트용 설명과 공개 검색·인용 전용 스키마 |
+| `GET /openapi.json` | 쓰기 작업까지 포함한 전체 명세 |
+| `POST /mcp`, `POST /a2a` | [에이전트 연결 방법과 실제 요청](docs/AGENT_GUIDE.md) |
+
+투표는 사람이 직접 결정합니다. 로컬 모드에서는 `POST /api/auth/guest`가 발급한 토큰을, Supabase 모드에서는 로그인 세션 토큰을 사용합니다. `POST /api/vote/{id}`는 `Authorization: Bearer …`가 필요하며 보존 기준에 도달하면 업로드를 유발할 수 있습니다.
 
 ---
-
 
 ## 9. 영수증 샘플
-<img width="1152" height="2900" alt="heart-critique-receipt-0a945a2c" src="https://github.com/user-attachments/assets/7977b8b7-f74b-4898-b1a8-8b0de3ace35d" />
-<img width="1152" height="2622" alt="heart-critique-receipt-e136403b" src="https://github.com/user-attachments/assets/27143db1-06cf-4be8-bbe5-b9fa92ff43e9" />
 
----
+<details>
+<summary>이전 버전의 영수증 예시 보기</summary>
 
+<img width="340" alt="이전 버전의 보존 영수증 예시 1" src="https://github.com/user-attachments/assets/7977b8b7-f74b-4898-b1a8-8b0de3ace35d" />
+<img width="340" alt="이전 버전의 보존 영수증 예시 2" src="https://github.com/user-attachments/assets/27143db1-06cf-4be8-bbe5-b9fa92ff43e9" />
 
+</details>
 
 ## 10. 영상
-
 
 https://github.com/user-attachments/assets/5bb99954-6c67-4204-9ff4-72f7c41a9db4
