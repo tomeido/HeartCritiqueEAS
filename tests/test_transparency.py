@@ -3,7 +3,7 @@
 핵심 계약:
   · verify_bundle: sign_dataset 출력은 valid, payload 변조·서명 훼손은 invalid,
     에이전트 키 일치 여부를 별도 플래그로 보고.
-  · build_snapshot: 정책의 핵심 약속(hard-only 승격 트리거, 점수 미주입, raw 비공개)이
+  · build_snapshot: 정책의 핵심 약속(자동 발행 기준, 점수 미주입, raw 비공개)이
     항상 노출된다 — 스냅샷 구조가 깨지면 투명성 API 의 약속 대조가 무너진다.
   · _gateway_allowed: 허용된 게이트웨이 호스트만(https) — DB 변조로도 SSRF 불가.
 """
@@ -127,6 +127,21 @@ def test_gateway_allowlist():
 
 
 # ── build_snapshot 핵심 약속 노출 ─────────────────────────────────────────────
+def test_publisher_policy_tracks_current_setting_without_private_inputs(monkeypatch):
+    from services import publisher
+
+    for enabled in (True, False):
+        monkeypatch.setattr(publisher, "ENABLED", enabled)
+        snapshot = build_snapshot()
+        module = snapshot["modules"]["publisher"]
+        assert module["enabled"] is enabled
+        assert module["timezone"] == "Asia/Seoul"
+        assert module["daily_limit_per_category"] == 1
+        assert module["target_share"] == {"kindness": 0.5, "critique": 0.5}
+        assert any("행동 유형" in item for item in snapshot["data_policy"]["public"])
+        assert any("첨부 파일" in item for item in snapshot["data_policy"]["never_done"])
+
+
 def test_snapshot_exposes_core_promises():
     snap = build_snapshot()
     assert snap["modules"]["collector"]["originals_public"] is False

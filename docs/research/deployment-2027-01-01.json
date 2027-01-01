@@ -1,0 +1,187 @@
+{
+  "verified_at": "2027-01-01T08:07:10+09:00",
+  "application_url": "https://domeido.asuscomm.com",
+  "image": "sha256:055febaca3993f337c2f6c348ac26890943d09a1351406786f806de7683094e5",
+  "health": {
+    "ok": true,
+    "background_alive": true,
+    "background": {
+      "tracker": "running",
+      "cleanup": "running",
+      "collector": "running",
+      "publisher": "running"
+    }
+  },
+  "source_catalog": {
+    "total_lists": 26,
+    "enabled_lists": 15,
+    "enabled_domains": 12
+  },
+  "settings": {
+    "new_attempt_limit": 60,
+    "recheck_limit": 84,
+    "legacy_revisit_limit": 8,
+    "post_image_limit": 24,
+    "store_limit_bytes": 32212254720,
+    "disk_reserve_bytes": 10737418240,
+    "policy": "oldest_first"
+  },
+  "tests": {
+    "native_backend_suite_passed": 732,
+    "sqlite_config_suite_passed": 732,
+    "browser_checks": {
+      "test_ui.py": 21,
+      "test_archive_ui.py": 5,
+      "test_sources_ui.py": 6
+    },
+    "offline_reader": {
+      "versions_checked": 7,
+      "images_rendered": 8,
+      "external_requests": 0,
+      "scripts": 0
+    },
+    "isolated_fifo_test": {
+      "rounds": 2,
+      "oldest_versions_removed": 64,
+      "stories_and_votes_unchanged": true
+    }
+  },
+  "rollback_test": {
+    "same_host": true,
+    "network_disabled": true,
+    "pre_upgrade_backup_sha256_matched": true,
+    "restored_copies": 848,
+    "missing": 0,
+    "manifests_verified": 856,
+    "objects_verified": 3225
+  },
+  "immediately_after_import": {
+    "at": "2027-01-01T07:57:13+09:00",
+    "prior_local_copies": 964,
+    "new_rss_copies": 737,
+    "additional_past_html_copies": 3,
+    "unchanged_counts": {
+      "stories": 505,
+      "votes": 34,
+      "publication_log": 1,
+      "captured_posts": 302706,
+      "capture_bundles": 2001,
+      "capture_bundle_entries": 190114
+    },
+    "all_directories": {
+      "valid": true,
+      "checked": 1714,
+      "invalid": 0,
+      "objects_verified": 5142,
+      "complete": 713,
+      "partial": 1001
+    },
+    "inventory": {
+      "verified": {
+        "verified_entries": 1707,
+        "verified_objects": 5128,
+        "saved_images": 1714,
+        "copies": 1704,
+        "deleted_copies": 14,
+        "deleted_text_only": 9,
+        "incomplete": 3,
+        "deletion_notices": 10,
+        "past_html_images_unavailable": 8,
+        "distinct_posts": 1704
+      },
+      "kinds": {
+        "original": 947,
+        "commoncrawl": 6,
+        "revisit": 14,
+        "rss": 737
+      },
+      "states": {
+        "complete": 713,
+        "partial": 991
+      },
+      "confirmed_hosts": {
+        "82cook.com": 4,
+        "ppomppu.co.kr": 10
+      }
+    },
+    "rss_matches_both_stored_digests": 737,
+    "past_web_snapshots": {
+      "provider": "Common Crawl",
+      "article_text_matches_old_database_digest": 0,
+      "complete": 4,
+      "partial": 2
+    }
+  },
+  "completed_cycles": [
+    {
+      "discovered": 114,
+      "captured": 50,
+      "skipped_ads": 0,
+      "reviewed_only": 5,
+      "storage_available": true,
+      "queue_pending": 458635,
+      "queue_retry": 29018,
+      "queue_oldest_at": "2026-09-26T18:05:59.153298+00:00",
+      "rechecked": 40,
+      "at": "2026-12-31T22:34:51.204086+00:00"
+    },
+    {
+      "discovered": 117,
+      "captured": 48,
+      "skipped_ads": 0,
+      "reviewed_only": 4,
+      "storage_available": true,
+      "queue_pending": 458608,
+      "queue_retry": 29008,
+      "queue_oldest_at": "2026-09-26T18:05:59.153298+00:00",
+      "rechecked": 84,
+      "at": "2026-12-31T22:51:33.315731+00:00"
+    },
+    {
+      "discovered": 113,
+      "captured": 52,
+      "skipped_ads": 0,
+      "reviewed_only": 4,
+      "gone_before_capture": 2,
+      "storage_available": true,
+      "queue_pending": 458582,
+      "queue_retry": 28995,
+      "queue_oldest_at": "2026-09-26T18:05:59.153298+00:00",
+      "rechecked": 84,
+      "at": "2026-12-31T23:06:34.538996+00:00"
+    }
+  ],
+  "after_final_cycle": {
+    "storage": {
+      "backend": "local",
+      "policy": "oldest_first",
+      "used_bytes": 477959337,
+      "limit_bytes": 32212254720,
+      "available": true,
+      "copies": 1764,
+      "deleted_copies": 15,
+      "revisited": 22,
+      "text_only": 737,
+      "deleted_text_only": 9,
+      "recovered": 6,
+      "deletion_notices": 10,
+      "retired": 0,
+      "missing": 0,
+      "checked_at": "2026-12-31T23:06:34.538826+00:00"
+    },
+    "file_verification": {
+      "valid": true,
+      "checked": 1774,
+      "invalid": 0,
+      "objects_verified": 5399,
+      "complete": 762,
+      "partial": 1012
+    },
+    "active_list_http_403": [
+      "dcinside-best",
+      "quasarzone-free"
+    ],
+    "stories": 505,
+    "publisher_enabled": true
+  }
+}

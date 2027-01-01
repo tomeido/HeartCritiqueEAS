@@ -132,9 +132,11 @@ async def main():
             }
             state["payload"]["selection"] = {"selected_today": 17}
             state["payload"]["last_result"]["storage_available"] = False
+            state["payload"]["last_result"].update(rechecked=84, gone_before_capture=4)
             await page.locator("#sources-refresh").click()
             await expect(page.locator("#sources-runtime")).to_contain_text("자동 수집 켜짐")
-            await expect(page.locator("#sources-runtime")).to_contain_text("5분 간격")
+            await expect(page.locator("#sources-runtime")).to_contain_text("완료 후 약 5분 대기")
+            await expect(page.locator("#sources-runtime")).to_contain_text("재검사 84건 · 확보 전 404·410 4건")
             await expect(page.locator("#sources-runtime")).to_contain_text("신규 캡처 2건")
             await expect(page.locator("#sources-runtime")).to_contain_text("선정 17건")
             await expect(page.locator("#sources-runtime")).to_contain_text("새 원문 보존을 일시 중단")
@@ -142,6 +144,33 @@ async def main():
             await expect(page.locator("#sources-runtime")).to_contain_text("보존 대기 37건 · 재시도 9건")
             await expect(page.locator("#sources-message")).to_be_empty()
             print("PASS: fetch failure preserves clearly stale results; refresh recovers live schedule/results and persistent backlog")
+
+            state["payload"]["storage"] = {
+                "backend": "local", "policy": "oldest_first", "copies": 23011,
+                "used_bytes": 15 * 1024**3, "limit_bytes": 30 * 1024**3, "available": True,
+                "deleted_copies": 45, "deletion_notices": 7, "revisited": 8, "recovered": 3,
+                "text_only": 737, "deleted_text_only": 9,
+                "retired": 6, "missing": 0,
+            }
+            state["payload"]["last_result"]["storage_available"] = True
+            await page.locator("#sources-refresh").click()
+            storage = page.locator("#sources-storage")
+            await expect(storage).to_contain_text("비공개 보관 23,011건")
+            await expect(storage).to_contain_text("404·410 확인 45건")
+            await expect(storage).to_contain_text("삭제 안내 등 7건")
+            await expect(storage).to_contain_text("텍스트만 복구 737건 · 이 중 404·410 9건")
+            await expect(storage).to_contain_text("과거 HTML 복구 3건")
+            await expect(storage).to_contain_text("먼저 저장한 사본부터")
+            await expect(storage).to_contain_text("누적 정리 6건")
+            await expect(storage.locator("meter")).to_have_attribute("aria-valuetext", "15 GiB / 30 GiB")
+            for width in (320, 390, 768, 1280):
+                await page.set_viewport_size({"width": width, "height": 780})
+                assert await storage.evaluate("node => node.scrollWidth <= node.clientWidth")
+            state["payload"]["storage"] = {"backend": "local", "error": "inventory", "available": False}
+            await page.locator("#sources-refresh").click()
+            await expect(page.locator("#sources-runtime")).to_contain_text("보관 현황을 확인할 수 없습니다")
+            await expect(storage).to_have_count(0)
+            print("PASS: local volume distinguishes saved copies, notice-only records and confirmed HTTP responses")
 
             state["payload"]["sources"][0].update({
                 "name": '<img src=x onerror="window.injected=true">',

@@ -34,7 +34,7 @@ FROM demo AS runtime
 COPY --from=native-builder /wheels /tmp/wheels
 RUN pip install --no-cache-dir /tmp/wheels/*.whl && rm -rf /tmp/wheels
 
-# --workers 1 고정: 백그라운드 루프(tracker/collector/cleanup)와 인메모리 캐시·레이트리밋이
+# --workers 1 고정: 백그라운드 루프(tracker/collector/cleanup/publisher)와 인메모리 캐시·레이트리밋이
 # 단일 프로세스를 전제로 한다. 워커를 늘리면 루프가 N배 기동되어 외부 요청
 # 폭증, 캐시 불일치가 발생한다. 수평 확장이 필요하면 루프를 별도 컨테이너로 분리할 것.
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]

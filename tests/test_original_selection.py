@@ -17,6 +17,15 @@ from services.localdb import LocalClient
     ("노트북 팝니다", "문의는 카톡", 2, False),
     ("오늘 점심", "맛있어요", 1, False),
     ("긴 글", "별다른 의견은 없습니다. " * 100, 0, False),
+    ("버스에서 있었던 일", "제가 잃어버린 지갑을 찾아주신 버스 기사님께 인사를 전합니다.", 0, True),
+    ("감사합니다", "오늘 아침 계단에서 저희 어머니를 옆자리 학생이 도와줬습니다.", 0, True),
+    ("마지막 헌혈", "올해도 헌혈 횟수를 하나씩 늘리다가 올해 마지막 헌혈을 하고 왔네요.", 0, True),
+    ("기부 인증", "걸을 때마다 모은 포인트를 처음 기부한 곳이 이웃의 작은 도서관입니다.", 0, True),
+    ("선물 감사합니다", "책을 나눔해 주신 분께 감사드립니다. 저희 가족이 함께 읽고 있어요.", 0, True),
+    ("지갑을 찾아주신 분", "도움에 감사드려요.", 0, False),
+    ("[펌] 고마운 이웃", "제가 잃어버린 지갑을 찾아주신 버스 기사님께 인사를 전합니다.", 0, False),
+    ("가방 팝니다", "제가 잃어버린 지갑을 찾아주신 버스 기사님께 인사를 전합니다.", 0, False),
+    ("고마운 이웃", "제가 잃어버린 지갑을 찾아주신 버스 기사님께 인사를 전합니다. 연합뉴스", 0, False),
 ])
 def test_selection_covers_private_originals(title, body, images, selected):
     assert originality.evaluate(title, body, images).selected is selected
@@ -146,6 +155,69 @@ def test_title_only_and_old_candidates_compete_with_recent_high_priority(db):
             "first_seen": seen.isoformat(), "next_attempt_at": seen.isoformat()}).execute()
     rows = discovery.ready(db, ["src"], 5, now, rank_originals=True)[0][1]
     assert {row["url"] for row in rows} == {"0", "1", "2", "3", "5"}
+
+
+def test_priority_rewards_concrete_help_only_and_does_not_select_title_alone(db, monkeypatch):
+    stub_feed(monkeypatch, [
+        {"url": "lead", "title": "어제 잃어버린 지갑을 찾아주신 분을 찾습니다"},
+        {"url": "other", "title": "직접 다녀온 여행기"},
+        {"url": "ambiguous", "title": "선행 학습 결과 비교"},
+        {"url": "repost", "title": "[펌] 지갑을 찾아준 이웃"},
+        {"url": "ad", "title": "지갑을 찾아준 이웃의 가방 팝니다"},
+    ])
+    monkeypatch.setattr(collector, "COLLECTOR_MAX_CAPTURE_PER_CYCLE", 0)
+    result = asyncio.run(collector.poll_feeds(None))
+    rows = db.table("discovery_queue").select("url,priority").execute().data
+    priorities = {row["url"]: row["priority"] for row in rows}
+    assert result["skipped_ads"] == 1 and "ad" not in priorities
+    assert priorities["lead"] > priorities["other"] > priorities["ambiguous"] > priorities["repost"]
+    assert not originality.evaluate("어제 잃어버린 지갑을 찾아주신 분", None).selected
+
+
+def test_existing_low_priority_lead_gets_ranked_turn_without_losing_old_and_title_only_turns(db):
+    now = datetime.now(timezone.utc)
+    for i in range(9):
+        seen = now - timedelta(days={0: 30, 8: 11}.get(i, 0), minutes=i + 1)
+        db.table("discovery_queue").insert({
+            "url": str(i), "source": "src", "feed": "feed",
+            "title": "지갑을 찾아준 이웃" if i == 8 else "사용기",
+            "summary": None if i == 1 else "summary", "priority": 0 if i == 8 else 4,
+            "first_seen": seen.isoformat(), "next_attempt_at": seen.isoformat(),
+        }).execute()
+    assert discovery.prioritize_queued_leads(db, ["src"], now) == 1
+    rows = discovery.ready(db, ["src"], 5, now, rank_originals=True)[0][1]
+    assert {"0", "1", "8"} <= {row["url"] for row in rows}
+    assert len({row["id"] for row in rows}) == 5
+
+
+def test_reprioritization_runs_once_outside_event_loop_and_never_blocks_collection(db, monkeypatch):
+    import threading
+
+    main = threading.get_ident()
+    calls = []
+
+    def fail(db, sources):
+        calls.append(("boost", threading.get_ident() != main))
+        raise RuntimeError("no connection")
+
+    async def poll(client):
+        calls.append(("poll", True))
+        if len(calls) >= 3:
+            raise asyncio.CancelledError()
+        return {"captured": 0, "storage_available": True}
+
+    async def no_sleep(seconds):
+        pass
+
+    monkeypatch.setattr(collector, "COLLECTOR_ENABLED", True)
+    monkeypatch.setattr(collector, "_last_result", None)
+    monkeypatch.setattr(collector, "_last_poll_at", None)
+    monkeypatch.setattr(collector, "_next_poll_at", None)
+    monkeypatch.setattr(asyncio, "sleep", no_sleep)
+    monkeypatch.setattr(discovery, "prioritize_queued_leads", fail)
+    monkeypatch.setattr(collector, "poll_feeds", poll)
+    asyncio.run(collector.background_loop())
+    assert calls == [("boost", True), ("poll", True), ("poll", True)]
 
 
 def test_overflow_during_write_releases_claim_and_keeps_queue(db, monkeypatch):

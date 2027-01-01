@@ -52,6 +52,11 @@ async def check_startup_and_cache(browser, html, expect):
                     "/api/stats": {
                         "stories": {"total": 12, "archived": 0},
                         "citations": {}, "votes": {"total": 0},
+                        "publisher": {
+                            "enabled": True, "stale": True, "last_published_at": "2026-11-29T15:05:00Z",
+                            "recent": {"kindness": 1, "critique": 2},
+                            "last_result": {"kindness": "no_candidate", "critique": "quota"},
+                        },
                     },
                     "/api/stats/timeseries": [],
                 }.get(path, {"vote_count": 0, "threshold": 3})
@@ -114,6 +119,21 @@ async def check_startup_and_cache(browser, html, expect):
             assert not any("/api/stats" in url for url in state["requests"])
             await page.locator("#dash-collapse > summary").click()
             await expect(page.locator("#stat-total")).to_have_text("12")
+            panel = page.locator("#publisher-status")
+            await expect(panel).to_be_visible()
+            await expect(panel).to_contain_text("선행 50% / 비판 50%")
+            await expect(panel).to_contain_text("선행 1건 · 비판 2건")
+            await expect(panel).to_contain_text("11월 30일")  # 15:05 UTC는 한국 시간으로 다음 날
+            await expect(panel).to_contain_text("48시간")
+            await expect(panel).to_contain_text("선행 발행 후보가 부족")
+            await expect(panel).not_to_contain_text("비판 발행 후보가 부족")
+            await page.evaluate("renderPublisherStatus({enabled: true, last_result: null})")
+            await expect(page.locator("#publisher-warning")).to_be_hidden()
+            await expect(panel).to_contain_text("아직 발행된 기록이 없습니다")
+            await page.evaluate("renderPublisherStatus({enabled: false, stale: true})")
+            await expect(panel).to_be_hidden()
+            await page.evaluate("renderPublisherStatus(undefined)")
+            await expect(panel).to_be_hidden()
             await asyncio.wait_for(
                 state["events"].setdefault("/api/stats/timeseries", asyncio.Event()).wait(),
                 timeout=5)
@@ -354,6 +374,20 @@ async def main():
             await expect(page.locator(".gen-card, .btn-gen, #story-model")).to_have_count(0)
             assert not await page.evaluate("typeof generateStory === 'function'")
             print("PASS: story display has no generation controls")
+
+            await page.evaluate("renderCaptureOrigin({from_capture: true})")
+            origin = page.locator("#capture-alert")
+            await expect(origin).to_contain_text("비공개")
+            await expect(origin).not_to_contain_text("삭제")
+            await expect(origin).not_to_contain_text("404")
+            assert "복원" not in await page.evaluate("entryStatus({from_capture: true, live_count: 1})")
+            await page.evaluate("""renderCaptureOrigin({
+                from_capture: true, captured_hard_deleted_at: "2026-11-29T15:05:00Z"
+            })""")
+            await expect(origin).to_contain_text("404 또는 410")
+            await page.evaluate("renderCaptureOrigin({from_capture: false})")
+            await expect(origin).to_have_class("capture-alert hidden")
+            print("PASS: live capture records do not imply a witnessed deletion")
 
             for body in (
                 "한글 본문입니다.\n마지막 줄까지 한 번에 보여야 합니다.",

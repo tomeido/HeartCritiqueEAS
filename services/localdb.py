@@ -14,7 +14,7 @@ supabase-py 의 fluent 쿼리 인터페이스 중 이 코드베이스가 실제�
           .delete()
           .eq/.neq/.gt/.gte/.lt/.lte/.like/.ilike/.is_/.in_/.or_/.not_(프로퍼티)
           .order(col, desc=, nullsfirst=).limit(n) 또는 .range(start, end).execute() → .data / .count
-  rpc("delete_orphan_pending_stories", {...}).execute()
+  rpc("delete_orphan_pending_stories" | "publish_capture", {...}).execute()
   auth.get_user(token)  (로컬 게스트 토큰 검증 — services/localauth.py)
 
 PostgREST 와 의미를 맞춘 부분:
@@ -37,7 +37,7 @@ import os
 import sqlite3
 import threading
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from services.dberrors import APIError
 
@@ -134,7 +134,7 @@ class _TursoConn:
     def rollback(self):
         self._conn.rollback()
 
-# ── 스키마 (supabase_schema.sql + migrations 001~013 통합본의 SQLite 번역) ────
+# ── 스키마 (supabase_schema.sql + migrations 001~015 통합본의 SQLite 번역) ────
 _DDL = """
 PRAGMA journal_mode=WAL;
 
@@ -242,6 +242,9 @@ CREATE TABLE IF NOT EXISTS captured_posts (
   baseline_at        TEXT,
   volatility_score   INTEGER,
   hard_deleted_at    TEXT,
+  promoted_story_id  TEXT,
+  promotion_status   TEXT,
+  promotion_retry_at TEXT,
   value_score        INTEGER,
   UNIQUE (url)
 );
@@ -252,6 +255,32 @@ CREATE INDEX IF NOT EXISTS idx_captured_posts_first_seen   ON captured_posts (fi
 CREATE INDEX IF NOT EXISTS idx_captured_posts_hard_deleted ON captured_posts (hard_deleted_at) WHERE hard_deleted_at IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_captured_posts_volatility   ON captured_posts (volatility_score DESC);
 CREATE INDEX IF NOT EXISTS idx_captured_posts_value        ON captured_posts (value_score DESC);
+
+CREATE TABLE IF NOT EXISTS local_capture_files (
+  path          TEXT PRIMARY KEY,
+  post_id       TEXT NOT NULL,
+  sha256        TEXT NOT NULL,
+  size_bytes    INTEGER NOT NULL CHECK (size_bytes > 0),
+  stored_at     TEXT NOT NULL,
+  kind          TEXT NOT NULL CHECK (kind IN ('original','revisit','wayback','commoncrawl','incomplete')),
+  text_only     INTEGER NOT NULL DEFAULT 0 CHECK (text_only IN (0,1)),
+  state         TEXT NOT NULL DEFAULT 'active'
+                CHECK (state IN ('active','retiring','retired','missing')),
+  retired_at    TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_local_capture_age ON local_capture_files (state, stored_at, path);
+CREATE INDEX IF NOT EXISTS idx_local_capture_post ON local_capture_files (post_id, state);
+
+CREATE TABLE IF NOT EXISTS publication_log (
+  id           TEXT PRIMARY KEY,
+  category     TEXT NOT NULL CHECK (category IN ('kindness','critique')),
+  source       TEXT NOT NULL,
+  content_hash TEXT NOT NULL UNIQUE,
+  published_at TEXT NOT NULL,
+  day_kst      TEXT NOT NULL,
+  UNIQUE (day_kst, category)
+);
+
 CREATE TABLE IF NOT EXISTS discovery_queue (
   id TEXT PRIMARY KEY,
   url TEXT NOT NULL UNIQUE,
@@ -274,6 +303,10 @@ CREATE INDEX IF NOT EXISTS idx_discovery_source_due
   ON discovery_queue (source, status, next_attempt_at, first_seen);
 CREATE INDEX IF NOT EXISTS idx_discovery_source_attempt
   ON discovery_queue (source, last_attempt_at DESC);
+CREATE INDEX IF NOT EXISTS idx_discovery_time
+  ON discovery_queue (source, next_attempt_at, first_seen, priority DESC);
+CREATE INDEX IF NOT EXISTS idx_discovery_unseen
+  ON discovery_queue (source, attempts, first_seen DESC, id) WHERE summary IS NULL;
 
 CREATE TABLE IF NOT EXISTS wayback_snapshots (
   id                 TEXT PRIMARY KEY,
@@ -333,7 +366,12 @@ _COLS: dict[str, dict[str, str]] = {
         "baseline_hash": "text", "baseline_del_match": "bool",
         "baseline_blk_match": "bool", "baseline_at": "ts",
         "volatility_score": "int", "hard_deleted_at": "ts",
+        "promoted_story_id": "uuid", "promotion_status": "text", "promotion_retry_at": "ts",
         "value_score": "int",
+    },
+    "publication_log": {
+        "id": "uuid", "category": "text", "source": "text", "content_hash": "text",
+        "published_at": "ts", "day_kst": "text",
     },
     "discovery_queue": {
         "id": "uuid", "url": "text", "source": "text", "feed": "text",
@@ -415,8 +453,8 @@ class APIResponse:
 
     __slots__ = ("data", "count")
 
-    def __init__(self, data=None, count=None):
-        self.data = data if data is not None else []
+    def __init__(self, data, count=None):
+        self.data = data  # 스칼라 RPC의 SQL NULL은 빈 목록과 구별한다.
         self.count = count
 
 
@@ -833,6 +871,24 @@ class _LocalRpc:
         self._params = params or {}
 
     def execute(self) -> APIResponse:
+        if self._fn == "publish_capture":
+            # 쓰기 잠금을 먼저 얻어 적격성 재확인부터 네 테이블 쓰기까지 직렬화한다.
+            with self._c._lock:
+                conn = self._c._conn
+                conn.execute("BEGIN IMMEDIATE")
+                try:
+                    story_id = self._publish_capture(conn)
+                    conn.commit()
+                    return APIResponse(story_id)
+                except _INTEGRITY_ERRORS as exc:
+                    conn.rollback()
+                    error = _integrity_to_apierror(exc)
+                    if error.code == "23505":  # 이미 발행한 URL·본문 또는 KST 일일 한도
+                        return APIResponse(None)
+                    raise error from exc
+                except BaseException:
+                    conn.rollback()
+                    raise
         if self._fn == "delete_orphan_pending_stories":
             cutoff = _norm_ts(self._params.get("p_cutoff"))
             max_votes = int(self._params.get("p_max_votes") or 0)
@@ -855,6 +911,69 @@ class _LocalRpc:
             "message": f"Could not find the function public.{self._fn} in the schema cache",
             "code": "PGRST202", "hint": None, "details": None,
         })
+
+    def _publish_capture(self, conn) -> str | None:
+        """migrations/015와 같은 발행 계약. 원문·원제목은 공개 열에 복사하지 않는다."""
+        p = self._params
+        category, digest = p["p_category"], p["p_hash"]
+        body, title = p["p_body"], p["p_citation_title"]
+        published = _norm_ts(p["p_published_at"])
+        if (category not in ("kindness", "critique") or not published
+                or not all(v and v.strip() for v in (digest, body, title))):
+            return None
+        day = datetime.fromisoformat(published).astimezone(timezone(timedelta(hours=9))).date()
+        row = conn.execute("""
+            SELECT source, url, body_text, status, http_code, captured_at, last_checked,
+                   check_count, hard_deleted_at, deleted_at, volatility_score, value_score
+              FROM captured_posts
+             WHERE id = ? AND content_hash = ? AND http_code = ?
+               AND body_text IS NOT NULL AND captured_at IS NOT NULL AND selection_reason IS NULL
+               AND promoted_story_id IS NULL AND promotion_status IS NULL
+               AND (promotion_retry_at IS NULL OR promotion_retry_at <= ?)
+               AND ((status = 'deleted' AND http_code IN (404,410) AND hard_deleted_at IS NOT NULL)
+                 OR (? = 'kindness' AND status = 'live' AND http_code = 200 AND hard_deleted_at IS NULL))
+        """, (p["p_capture_id"], digest, p["p_expected_code"], published, category)).fetchone()
+        if not row:
+            return None
+        original = row["body_text"].strip()
+        if not original or original in (body.strip(), title.strip()):
+            return None
+        # 015 도입 이전 승격은 publication_log에 없으므로 기존 연결도 확인한다.
+        if conn.execute("""
+            SELECT 1 FROM captured_posts
+             WHERE content_hash = ? AND (promoted_story_id IS NOT NULL OR promotion_status = 'promoted')
+            UNION ALL
+            SELECT 1 FROM captured_posts c JOIN stories s ON s.origin_captured_url = c.url
+             WHERE c.content_hash = ? AND c.captured_at IS NOT NULL
+             LIMIT 1
+        """, (digest, digest)).fetchone():
+            return None
+
+        story_id = str(uuid.uuid4())
+        conn.execute("""
+            INSERT INTO publication_log (id, category, source, content_hash, published_at, day_kst)
+            VALUES (?, ?, ?, ?, ?, ?)
+        """, (story_id, category, row["source"], digest, published, day.isoformat()))
+        citations = json.dumps([{"uri": row["url"], "title": title}], ensure_ascii=False)
+        conn.execute("""
+            INSERT INTO stories (id, category, body, citations, created_at, from_capture,
+                                 origin_captured_url, captured_hard_deleted_at, volatility_score, value_score)
+            VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?)
+        """, (story_id, category, body, citations, published, row["url"], row["hard_deleted_at"],
+              row["volatility_score"], row["value_score"]))
+        conn.execute("""
+            INSERT INTO citation_checks (id, story_id, url, status, http_code, first_seen,
+                last_checked, check_count, baseline_at, baseline_hash, deleted_at, next_check_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (str(uuid.uuid4()), story_id, row["url"], row["status"], row["http_code"], row["captured_at"],
+              published if row["http_code"] == 200 else row["last_checked"],
+              row["check_count"], row["captured_at"], digest,
+              row["deleted_at"] or row["hard_deleted_at"], published))
+        conn.execute("""
+            UPDATE captured_posts SET promoted_story_id = ?, promotion_status = 'promoted',
+                                      promotion_retry_at = NULL WHERE id = ?
+        """, (story_id, p["p_capture_id"]))
+        return story_id
 
 
 class _LocalAuth:
@@ -888,20 +1007,39 @@ class LocalClient:
         self._conn.execute("PRAGMA foreign_keys = ON")
         self._conn.execute("PRAGMA busy_timeout = 5000")
         self._conn.executescript(_DDL)
+        file_columns = {r["name"] for r in self._conn.execute(
+            "PRAGMA table_info(local_capture_files)").fetchall()}
+        if "text_only" not in file_columns:
+            self._conn.execute("ALTER TABLE local_capture_files ADD COLUMN text_only INTEGER NOT NULL DEFAULT 0")
         # CREATE TABLE IF NOT EXISTS does not upgrade existing capture tables.
         # PRAGMA + additive ALTER works with both sqlite3 and pyturso.
         capture_columns = {r["name"] for r in self._conn.execute(
             "PRAGMA table_info(captured_posts)").fetchall()}
         for column in ("capture_manifest_path", "capture_manifest_sha256", "capture_state",
-                       "body_ref", "selection_reason", "selected_at"):
+                       "body_ref", "selection_reason", "selected_at",
+                       "promoted_story_id", "promotion_status", "promotion_retry_at"):
             if column not in capture_columns:
                 self._conn.execute(f'ALTER TABLE captured_posts ADD COLUMN "{column}" TEXT')
         self._conn.execute("CREATE INDEX IF NOT EXISTS idx_captured_selected "
                            "ON captured_posts(selected_at) WHERE selected_at IS NOT NULL")
+        self._conn.execute("CREATE INDEX IF NOT EXISTS idx_captured_revisit "
+                           "ON captured_posts(source, captured_at DESC, id) "
+                           "WHERE captured_at IS NOT NULL AND body_text IS NULL AND selection_reason IS NULL")
+        self._conn.execute("CREATE INDEX IF NOT EXISTS idx_captured_local_due "
+                           "ON captured_posts(next_check_at) WHERE selected_at IS NOT NULL "
+                           "AND body_ref IS NULL AND capture_manifest_path IS NOT NULL "
+                           "AND captured_at IS NOT NULL AND selection_reason IS NULL")
         self._conn.execute("CREATE INDEX IF NOT EXISTS idx_captured_manifest "
                            "ON captured_posts(capture_manifest_path) WHERE capture_manifest_path IS NOT NULL")
         self._conn.execute("CREATE INDEX IF NOT EXISTS idx_captured_original_hash "
                            "ON captured_posts(content_hash) WHERE captured_at IS NOT NULL")
+        self._conn.execute("CREATE INDEX IF NOT EXISTS idx_captured_unpublished "
+                           "ON captured_posts(status, captured_at DESC, id) "
+                           "WHERE body_text IS NOT NULL AND captured_at IS NOT NULL "
+                           "AND promotion_status IS NULL AND promoted_story_id IS NULL")
+        self._conn.execute("CREATE INDEX IF NOT EXISTS idx_captured_promoted_hash "
+                           "ON captured_posts(content_hash) "
+                           "WHERE promoted_story_id IS NOT NULL OR promotion_status = 'promoted'")
         queue_columns = {r["name"] for r in self._conn.execute(
             "PRAGMA table_info(discovery_queue)").fetchall()}
         if "cooldown" not in queue_columns:

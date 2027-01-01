@@ -275,6 +275,162 @@ def test_rpc_cleanup_preserves_captures_and_counts_real_votes(db):
         assert e.code == "PGRST202"
 
 
+def _publishable(db, key="a", **over):
+    row = {
+        "source": "ex.am", "url": f"https://ex.am/{key}", "content_hash": f"hash-{key}",
+        "title": "비공개 제목", "body_text": "비공개 캡처 원문", "status": "live", "http_code": 200,
+        "captured_at": "2026-12-01T10:00:00Z", "last_checked": "2026-12-02T10:00:00Z",
+        "check_count": 3, "value_score": 8, "volatility_score": 4,
+    }
+    return db.table("captured_posts").insert(row | over).execute().data[0]
+
+
+def _publish(db, capture, **over):
+    params = {
+        "p_capture_id": capture["id"], "p_hash": capture["content_hash"], "p_category": "kindness",
+        "p_expected_code": capture["http_code"],
+        "p_body": "공개 요약", "p_citation_title": "참고 출처", "p_published_at": "2026-12-31T14:59:59Z",
+    }
+    return db.rpc("publish_capture", params | over).execute().data
+
+
+@pytest.mark.parametrize(("category", "http_code"), [("kindness", 200), ("kindness", 410), ("critique", 404)])
+def test_publish_capture_links_only_the_summary_and_observed_source(db, category, http_code):
+    state = {} if http_code == 200 else {
+        "status": "deleted", "http_code": http_code, "hard_deleted_at": "2026-12-02T10:00:00Z",
+    }
+    row = _publishable(db, promotion_retry_at="2026-12-30T00:00:00Z", **state)
+    sid = _publish(db, row, p_category=category)
+    assert sid and len(sid) == 36
+    [story] = db.table("stories").select("*").execute().data
+    [check] = db.table("citation_checks").select("*").execute().data
+    [log] = db.table("publication_log").select("*").execute().data
+    [saved] = db.table("captured_posts").select("*").execute().data
+    assert story["id"] == check["story_id"] == log["id"] == saved["promoted_story_id"] == sid
+    assert saved["promotion_status"] == "promoted" and saved["promotion_retry_at"] is None
+    assert saved["body_text"] == row["body_text"] and "비공개" not in str([story, check, log])
+    assert story["category"] == log["category"] == category and story["body"] == "공개 요약"
+    assert story["citations"] == [{"uri": row["url"], "title": "참고 출처"}]
+    assert story["vote_count"] == 0 and story["from_capture"] is True
+    assert story["origin_captured_url"] == row["url"] == check["url"]
+    assert story["captured_hard_deleted_at"] == row["hard_deleted_at"] == check["deleted_at"]
+    assert (story["value_score"], story["volatility_score"]) == (8, 4)
+    assert check["first_seen"] == check["baseline_at"] == row["captured_at"]
+    assert check["baseline_hash"] == log["content_hash"] == row["content_hash"]
+    assert log["source"] == row["source"] and log["day_kst"] == "2026-12-31"
+    assert check["next_check_at"] == log["published_at"] == story["created_at"] == "2026-12-31T14:59:59+00:00"
+    assert check["last_checked"] == (log["published_at"] if http_code == 200 else row["last_checked"])
+    for field in ("status", "http_code", "check_count"):
+        assert check[field] == row[field]
+
+
+def test_publish_capture_rechecks_state_and_protects_originals(db):
+    row = _publishable(db)
+    for invalid in (
+        {"p_hash": "stale"}, {"p_expected_code": 404}, {"p_category": "critique"}, {"p_category": "other"},
+        {"p_body": "  "}, {"p_body": row["body_text"]}, {"p_citation_title": row["body_text"]},
+    ):
+        assert _publish(db, row, **invalid) is None
+    for i, invalid in enumerate((
+        {"captured_at": None}, {"body_text": None, "body_ref": "remote"}, {"body_text": " \t\n"},
+        {"promotion_status": "blocked_pii"}, {"promoted_story_id": row["id"]}, {"selection_reason": "excluded"},
+        {"promotion_retry_at": "2027-01-01T00:00:00Z"},
+        {"status": "blocked"}, {"http_code": 403}, {"hard_deleted_at": row["last_checked"]},
+        {"status": "deleted", "http_code": 404},
+        {"status": "deleted", "http_code": 200, "hard_deleted_at": row["last_checked"]},
+    )):
+        assert _publish(db, _publishable(db, str(i), **invalid)) is None
+    for table in ("stories", "publication_log", "citation_checks"):
+        assert db.table(table).select("*").execute().data == []
+
+
+def test_publish_capture_kst_limit_and_deduplication(db):
+    row, other = _publishable(db), _publishable(db, "b")
+    assert _publish(db, row)
+    assert _publish(db, other) is None
+    midnight = "2026-12-31T15:00:00Z"
+    assert _publish(db, row, p_published_at=midnight) is None
+    copy = _publishable(db, "c", content_hash=row["content_hash"])
+    assert _publish(db, copy, p_published_at=midnight) is None
+    assert _publish(db, other, p_published_at=midnight)
+    days = db.table("publication_log").select("day_kst").order("day_kst").execute().data
+    assert days == [{"day_kst": "2026-12-31"}, {"day_kst": "2027-01-01"}]
+
+
+def test_publish_capture_legacy_duplicates_do_not_consume_quota(db):
+    row = _publishable(db)
+    legacy = _mk_story(db, from_capture=True, origin_captured_url=row["url"])
+    # 옛 승격에서 연결 정보가 일부 누락된 양쪽 경우에도 같은 본문을 다시 발행하지 않는다.
+    assert _publish(db, row) is None
+    assert _publish(db, _publishable(db, "b", content_hash=row["content_hash"])) is None
+    db.table("stories").update({"origin_captured_url": None}).eq("id", legacy["id"]).execute()
+    db.table("captured_posts").update({"promoted_story_id": legacy["id"]}).eq("id", row["id"]).execute()
+    assert _publish(db, _publishable(db, "d", content_hash=row["content_hash"])) is None
+    assert db.table("publication_log").select("*").execute().data == []
+    assert _publish(db, _publishable(db, "c"))
+    assert db.table("citation_checks").select("*", count="exact").execute().count == 1
+
+
+def test_publish_capture_rollback_on_citation_failure(db, monkeypatch):
+    # 세 번째 쓰기에서 예외가 나도 앞서 쓴 발행 한도와 공개 글이 남지 않아야 한다.
+    row = _publishable(db)
+    execute = db._conn.execute
+
+    def fail_citation(sql, params=()):
+        if "INSERT INTO citation_checks" in sql:
+            raise RuntimeError("citation write failed")
+        return execute(sql, params)
+
+    from types import SimpleNamespace
+
+    with monkeypatch.context() as patch:
+        patch.setattr(db, "_conn", SimpleNamespace(
+            execute=fail_citation, rollback=db._conn.rollback, commit=db._conn.commit))
+        with pytest.raises(RuntimeError, match="citation write failed"):
+            _publish(db, row)
+    for table in ("stories", "publication_log", "citation_checks"):
+        assert db.table(table).select("*").execute().data == []
+    assert _publish(db, row)
+
+
+def test_publish_capture_competing_workers_do_not_split_daily_quota(db):
+    from concurrent.futures import ThreadPoolExecutor
+
+    rows = [_publishable(db, str(i)) for i in range(6)]
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        winners = [sid for sid in pool.map(lambda r: _publish(db, r), rows) if sid]
+    assert len(winners) == 1
+    winner = winners[0]
+    for table, key in (("stories", "id"), ("citation_checks", "story_id"), ("publication_log", "id")):
+        assert db.table(table).select(key).execute().data == [{key: winner}]
+    assert db.table("captured_posts").select("promoted_story_id").eq(
+        "promotion_status", "promoted").execute().data == [{"promoted_story_id": winner}]
+
+
+def test_publish_capture_additive_upgrade_and_candidate_index(db, tmp_path):
+    import sqlite3
+
+    path = str(tmp_path / "before-publication.db")
+    old = "\n".join(line for line in localdb._DDL.splitlines()
+                    if not line.strip().startswith(("promoted_story_id", "promotion_status", "promotion_retry_at")))
+    with sqlite3.connect(path) as conn:
+        conn.executescript(old)
+        conn.execute("INSERT INTO captured_posts (id, url, source, first_seen, body_text) "
+                     "VALUES ('old', 'https://ex.am', 'ex.am', '2026-12-01', 'private')")
+    for _ in range(2):
+        client = LocalClient(path, engine=db.engine)
+        [row] = client.table("captured_posts").select("*").execute().data
+        assert row["body_text"] == "private"
+        assert all(row[col] is None for col in ("promotion_status", "promoted_story_id", "promotion_retry_at"))
+        plan = client._conn.execute("""
+            EXPLAIN QUERY PLAN SELECT id FROM captured_posts WHERE status='live'
+             AND captured_at IS NOT NULL AND body_text IS NOT NULL
+             AND promotion_status IS NULL AND promoted_story_id IS NULL
+             ORDER BY captured_at DESC, id LIMIT 20
+        """).fetchall()
+        assert any("idx_captured_unpublished" in step[3] for step in plan)
+
+
 def test_missing_column_error_codes(db):
     try:
         db.table("stories").select("no_such_col").limit(1).execute()

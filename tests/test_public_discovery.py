@@ -90,6 +90,40 @@ def test_existing_feeds_do_not_duplicate_or_mislabel_stories(public):
         assert "영구" not in response.text and "private-field" not in response.text
 
 
+def test_new_capture_is_visible_in_list_and_feed_without_implying_deletion(public):
+    client, storage = public
+    path = "/api/stories?limit=1"
+    storage.table("stories").update({"created_at": "2026-11-29T05:53:09Z"}).in_(
+        "id", [SID, str(UUID(int=2))]
+    ).execute()
+    etag = client.get(path).headers["etag"]
+    capture_id = str(UUID(int=3))
+    storage.table("captured_posts").insert({
+        "id": capture_id, "source": "example.org", "url": "https://example.org/3",
+        "captured_at": "2026-12-30T03:00:00Z", "last_checked": "2026-12-31T03:00:00Z",
+        "status": "live", "http_code": 200, "content_hash": "a" * 64,
+        "body_text": "private-body", "title": "private-title",
+    }).execute()
+    sid = storage.rpc("publish_capture", {
+        "p_capture_id": capture_id, "p_category": "kindness", "p_hash": "a" * 64,
+        "p_body": "선행 기록 · 구조", "p_citation_title": "구조",
+        "p_expected_code": 200, "p_published_at": "2026-12-31T03:04:05Z",
+    }).execute().data
+    assert sid
+    updated = client.get(path, headers={"If-None-Match": etag})
+    assert updated.status_code == 200 and updated.json()[0]["id"] == sid
+    assert updated.json()[0]["live_count"] == 1
+    assert "private-" not in updated.text
+    for url in ("/feed/all.xml", "/feed/search.xml?view=kindness"):
+        response = client.get(url)
+        assert "private-" not in response.text
+        first = ElementTree.fromstring(response.content).find(ATOM + "entry")
+        assert first.findtext(ATOM + "id") == f"{ROOT}/#story={sid}"
+        content = first.findtext(ATOM + "content")
+        assert "구조" in content and "비공개" in content
+        assert all(word not in content for word in ("삭제", "복원", "다시 쓴"))
+
+
 def test_share_page_without_scripts_includes_full_text_and_sources(public):
     client, _ = public
     page = client.get("/s/" + SID).text

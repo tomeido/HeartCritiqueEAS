@@ -74,8 +74,9 @@ def _sha256(text: str) -> str:
 def build_snapshot() -> dict:
     """서버가 지금 실제로 적용 중인 정책·가중치의 스냅샷(공개 API 용).
     import 는 함수 안에서 — 앱 기동 순서·순환 의존을 피하고 항상 현재 값을 읽는다."""
-    from services import proxyfetch, value, volatility, wayback
-    from services.collector import COLLECTOR_ENABLED, COMMUNITY_FEEDS
+    from services import local_archive, proxyfetch, publisher, value, volatility, wayback
+    from services.collector import COLLECTOR_ENABLED, COLLECTOR_ORIGINALS_ONLY, COMMUNITY_FEEDS, WIDE_CAPTURE
+    from services.db import is_local_mode
     from services.threshold import (
         DEFAULT_THRESHOLD,
         DYNAMIC_THRESHOLD_ENABLED,
@@ -96,7 +97,8 @@ def build_snapshot() -> dict:
         "mission": "공개된 이야기의 출처 변화를 추적하고, 투표로 보존할 기록을 선택합니다.",
         "data_policy": {
             "public": [
-                "기존 공개 이야기와 출처 URL·추적 상태",
+                "공개 이야기와 출처 URL·추적 상태",
+                "새 자동 발행 기록에는 행동 유형과 관측 날짜, 출처 상태를 정해진 양식으로 표시",
                 "박제 번들(스토리+투표 로그+출처 생존 증거, 서명 포함) — Arweave 공개",
                 "출처 본문의 sha256 지문(원문 아닌 지문만)",
             ],
@@ -105,7 +107,8 @@ def build_snapshot() -> dict:
                 "비공개 HTML·첨부 이미지·해시 manifest·오프라인 읽기 사본(로컬 영속 볼륨)",
             ],
             "never_done": [
-                "수집한 원문과 첨부 파일을 공개하거나 새 이야기로 발행하는 일",
+                "수집한 원문이나 첨부 파일을 그대로 공개하는 일",
+                "발행 비율을 맞추기 위해 다른 분류의 글로 채우는 일",
                 "soft 삭제 신호(본문 패턴·리다이렉트)에 의한 자동·영구 박제",
                 "가치/삭제확률 점수에 의한 박제 결정(점수는 우선순위·표시 전용)",
             ],
@@ -132,10 +135,22 @@ def build_snapshot() -> dict:
             "tracker": {"enabled": TRACKER_ENABLED,
                         "role": "출처 URL 삭제 추적(기준선 대비 변화 판정)"},
             "collector": {"enabled": COLLECTOR_ENABLED, "feeds": len(COMMUNITY_FEEDS),
-                          "role": "영속 발견 대기열 → 원문·이미지 비공개 보존 + 삭제 감시",
+                          "role": "공개 원문과 이미지를 서버에 비공개로 보관하고 원문 삭제를 확인합니다.",
                           "durable_discovery": True,
-                          "preservation_scope": "HTML + 본문에서 발견한 지원 이미지; 누락·잘림은 partial",
+                          "wide_capture": COLLECTOR_ORIGINALS_ONLY and WIDE_CAPTURE,
+                          "retention": "oldest_first" if is_local_mode() and local_archive.ROTATE else "pause",
+                          "preservation_scope": "HTML과 본문에 있는 지원 이미지를 저장합니다. 누락·잘림은 partial로 기록합니다.",
                           "originals_public": False},
+            "publisher": {
+                "enabled": publisher.ENABLED,
+                "role": (
+                    "선행과 비판을 하루에 각각 최대 한 건 발행합니다. 선행은 발행 직전까지 열리는 글도 포함하며 "
+                    "비판은 원문을 확인한 뒤 HTTP 404 또는 410 응답을 관측한 경우만 다룹니다."
+                ),
+                "timezone": "Asia/Seoul",
+                "daily_limit_per_category": 1,
+                "target_share": {"kindness": 0.5, "critique": 0.5},
+            },
             "wayback": wayback.get_status() | {
                 "role": "IA Save Page Now 위임 스냅샷(중립 제3자 증거)"},
             "proxy_observation": proxyfetch.get_status() | {

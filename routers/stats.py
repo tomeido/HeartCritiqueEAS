@@ -9,6 +9,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter
 
 from services.db import get_db
+from services import publisher
 from services.collector import get_status as get_collector_status
 from services.collector import get_sources_status
 from services.proxyfetch import get_status as get_proxy_status
@@ -61,7 +62,7 @@ async def get_stats():
 def _get_stats_locked():
     # 동시 첫 방문/캐시 만료 시 같은 집계를 중복 실행하지 않는다.
     with _stats_lock:
-        return _get_stats()
+        return {**_get_stats(), "publisher": publisher.get_status()}
 
 
 def _get_stats():

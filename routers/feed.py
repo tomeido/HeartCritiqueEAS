@@ -31,7 +31,7 @@ def _content(story: dict) -> str:
     """Atom HTML 본문은 먼저 HTML로, 피드에 포함할 때 다시 XML로 이스케이프한다."""
     parts = []
     if story.get("from_capture"):
-        parts.append("<p>보관한 원문을 바탕으로 익명으로 다시 쓴 공개 기록입니다.</p>")
+        parts.append("<p>보관 자료를 바탕으로 작성한 공개 기록입니다. 수집한 원문과 이미지는 비공개로 보관합니다.</p>")
     parts.append("<p>" + xml_escape(story.get("body") or "").replace("\n", "<br/>") + "</p>")
     items = []
     for citation in story.get("citations") or []:

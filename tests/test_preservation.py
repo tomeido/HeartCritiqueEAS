@@ -78,6 +78,48 @@ def test_immutable_capture_restores_exact_html_images_and_offline(tmp_path):
     assert p.verify_capture(first["manifest_path"], first["manifest_sha256"], restored)["valid"]
 
 
+def test_full_audit_checks_every_version_without_logging_paths(tmp_path, monkeypatch, capsys):
+    import sys
+    from scripts import verify_captures
+
+    monkeypatch.setattr(sys, "argv", ["verify_captures", "--root", str(tmp_path), "--all"])
+    assert verify_captures.main() == 1
+    assert json.loads(capsys.readouterr().out)["checked"] == 0
+    original, _ = manifest(tmp_path, preserve(tmp_path))
+    partial, _ = manifest(tmp_path, preserve(tmp_path, fetch_media=False))
+    (partial.parent.parent / ".pending-test").mkdir()
+    assert verify_captures.main() == 0
+    assert json.loads(capsys.readouterr().out) == {
+        "valid": True, "checked": 2, "objects_verified": 5, "complete": 1, "partial": 1, "invalid": 0,
+    }
+    original.unlink()
+    (partial.parent / "index.html").write_bytes(b"damaged")
+    assert verify_captures.main() == 1
+    report = json.loads(capsys.readouterr().out)
+    assert report["invalid"] == 2 and report["checked"] == 2 and "captures" not in report
+
+
+def test_local_url_lookup_reports_only_valid_matching_offline_copies(tmp_path, monkeypatch, capsys):
+    import sys
+    import io
+    from scripts import verify_captures
+
+    first, _ = manifest(tmp_path, preserve(tmp_path))
+    preserve(tmp_path, payload(source_url=URL + "2", final_url=URL + "2"))
+    monkeypatch.setattr(sys, "argv", ["verify_captures", "--root", str(tmp_path), "--url", "-"])
+    monkeypatch.setattr(sys, "stdin", io.StringIO(URL + "\n"))
+    assert verify_captures.main() == 0
+    raw = capsys.readouterr().out
+    report = json.loads(raw)
+    assert URL not in raw and report["checked"] == 1
+    assert tmp_path / report["captures"][0]["offline"] == first.parent / "index.html"
+    first.write_bytes(first.read_bytes().replace(URL.encode(), (URL + "2").encode()))
+    monkeypatch.setattr(sys, "stdin", io.StringIO(URL + "\n"))
+    assert verify_captures.main() == 1
+    broken = json.loads(capsys.readouterr().out)["captures"][0]
+    assert "offline" not in broken and "source_url_mismatch" in broken["errors"]
+
+
 def test_capture_syncs_files_and_staging_before_rename(tmp_path, monkeypatch):
     events = []
     original_fsync, original_rename = os.fsync, os.rename
@@ -210,6 +252,21 @@ def test_disallowed_host_and_private_redirect_not_fetched(tmp_path):
     assert len(calls) == 1
     assert all(item["reason"] == "host_or_url_not_allowed" for item in saved["media"])
     assert result["state"] == "partial"
+
+
+@pytest.mark.parametrize("code", [429, 430, 503])
+def test_media_throttling_stops_remaining_article_requests(tmp_path, code):
+    requests = []
+
+    def handler(request):
+        requests.append(request)
+        return httpx.Response(code)
+
+    result = preserve(tmp_path, payload(media_urls=[IMAGE + f"?id={n}" for n in range(24)]), handler)
+    _, saved = manifest(tmp_path, result)
+    assert len(requests) == 1 and result["state"] == "partial" and result["media_failed"] == 24
+    assert saved["media"][0]["http_code"] == code
+    assert all(item["reason"] == "media_requests_paused" for item in saved["media"][1:])
 
 
 def test_media_count_and_size_budgets_are_explicit(tmp_path, monkeypatch):

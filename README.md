@@ -61,7 +61,9 @@ Python에서 포트를 바꾸려면 `python -m scripts.demo --port 8090`과 `pyt
 
 ## 1. 공개 기록과 비공개 원문
 
-공개 화면과 에이전트 도구가 읽는 자료는 `stories`에 있는 기록과 그 출처의 관측 정보입니다. 새로 수집한 원문·HTML·이미지는 별도 저장소에 비공개로 보관합니다. 원본 사이트에서 글이 삭제되어도 자동으로 공개 글로 전환하지 않습니다. 새로 설치한 일반 서버의 공개 목록은 비어 있을 수 있습니다.
+공개 화면과 에이전트 도구는 `stories`의 기록과 출처 관측 정보를 읽습니다. 수집한 원문·HTML·이미지는 비공개로 보관합니다. 선택 기능인 [자동 발행](docs/COMMUNITY_ARCHIVING_OPERATIONS.md#자동-발행)은 행동 유형, 확인 날짜, 출처 링크와 상태를 정해진 문구로 기록합니다. 원제목과 원문을 전재하지 않습니다.
+
+선행과 공익 비판을 한국 시간 기준 하루에 각각 최대 한 건씩 발행합니다. 사라진 글은 생전 본문을 보관했고 이후 HTTP 404 또는 410을 확인한 경우만 다룹니다. 선행은 지금도 열리는 원문으로 보충할 수 있습니다. 요건을 충족하지 못하면 그 분류는 건너뜁니다. **발행 현황과 최근 30일 통계**에서 최근 자동 발행 20건의 분류와 마지막 발행 시각을 확인하세요.
 
 TheWitness는 공개 글을 검색하고 별도 DB에서 이벤트와 기억을 관리합니다. `SEARCH`와 `FETCH`는 기억을 저장하지 않습니다. 이벤트 저장·회상과 날짜별 연대기는 [TheWitness 안내](docs/THEWITNESS.md)에 설명되어 있습니다.
 
@@ -111,6 +113,9 @@ Docker
 │       ├── story_reader.py   # 웹, 피드, 에이전트의 공통 공개 조회
 │       ├── public_urls.py    # 인용 주소와 출처 링크 검증
 │       ├── originality.py    # 원글 선별 기준
+│       ├── local_archive.py  # 로컬 사본 장부와 오래된 순서의 용량 정리
+│       ├── publisher.py      # 한국 날짜별 발행 한도와 출처 확인
+│       ├── publication_rules.py # 선행·비판 판별과 정형 문구
 │       ├── collector.py      # 선제 수집기 — RSS로 화제글 미리 캡처(본문+해시+삭제확률) → 삭제 감시
 │       ├── preservation.py   # HTML·이미지 로컬 저장 및 무결성 검증
 │       ├── volatility.py     # 삭제확률 예측기(결정적) — 캡처 우선순위·필터·UI 배지 랭킹 전용
@@ -156,12 +161,14 @@ Docker
 
 ### 4) 선제 수집 & 삭제 감시 (Collector + Tracker) — "사라지기 전에 잡는다"
 - `COLLECTOR_ENABLED=true`이면 RSS와 공개 목록에서 발견한 URL을 영속 대기열에 넣고 원문을 확인합니다.
-- `COLLECTOR_ORIGINALS_ONLY=true`이면 직접 경험·창작·비교가 담긴 글을 선별합니다. 본문은 비공개 DB에, HTML·지원 이미지와 해시 기록은 `data/captures`에 저장합니다. 파일 저장 상한은 기본 10GiB입니다.
+- `COLLECTOR_ORIGINALS_ONLY=true`이면 직접 경험·창작·비교가 담긴 글을 선별합니다. `COLLECTOR_WIDE_CAPTURE=true`를 함께 설정하면 공개 게시판의 짧은 글과 이미지 글도 보관합니다. 광고·거래와 명시적 재전재는 확대 수집에서 제외합니다.
+- Google Drive 연결 없이 비공개 DB와 `data/captures`에 원문과 첨부 이미지를 보관합니다. 과거 원격 참조는 보관 건수에서 제외합니다. 이전 원문·백업 지문이 모두 일치하는 RSS 텍스트와 외부 아카이브의 과거 HTML은 [복구 도구](docs/COMMUNITY_ARCHIVING_OPERATIONS.md#이미-삭제된-url의-과거-사본)로 따로 가져올 수 있습니다. 여전히 공개된 글은 현재 시각의 별도 사본으로 다시 확보합니다.
+- 예시 설정은 원문 파일에 30GiB를 배정하고 디스크 여유 공간을 10GiB 남깁니다. 로컬 자동 정리를 켜면 공간이 부족할 때 먼저 저장한 사본부터 지웁니다. 공개 기록과 투표는 유지합니다. [보관 정책과 과거 사본 가져오기](docs/COMMUNITY_ARCHIVING_OPERATIONS.md)
 - **Tracker** (`compute_next_check` 적응형 주기): 캡처/출처 URL을 재방문해 삭제를 감지합니다. **HTTP 404/410(hard 삭제)**가 확인되면 `hard_deleted_at`을 기록합니다 — 이것이 '확정 삭제' 신호입니다. 본문 패턴·메인 리다이렉트 같은 *soft 신호*는 오탐(살아있는 글의 정상 UI에 매치) 가능성이 있어 자동 박제 트리거로 쓰지 않습니다.
 
 **수집 사이트 확인:** 화면 상단의 **수집 사이트**에서 사이트명·게시판·도메인을 검색하고,
 수집 대상 / 확인 필요 / 수집 제외로 필터링할 수 있습니다. 수집 방식, 마지막 확인 시각,
-새 링크·캡처 건수와 오류 사유를 함께 표시합니다. 가벼운 공개 API는 `GET /api/sources`입니다.
+새 링크·캡처 건수와 오류 사유를 함께 표시합니다. 비공개 보관 건수와 용량, 과거 사본 복구·재수집·정리 건수는 `GET /api/sources`의 `storage`에서 확인할 수 있습니다.
 
 카탈로그는 **23개 사이트·26개 목록**, 자동 수집 대상은 **12개 사이트·15개 목록**입니다.
 인벤 오픈이슈갤러리·루리웹 유머 베스트·퀘이사존 자유게시판을 추가했습니다.
@@ -245,9 +252,13 @@ Docker Compose는 저장소 루트의 `.env`를 읽습니다. 처음 설치할 �
 | `DYNAMIC_THRESHOLD` | 선택 | `true` | 활성 투표자 수 및 검열 신호에 따라 임계값 동적 변동 여부 |
 | `COLLECTOR_ENABLED` | 선택 | `false` | RSS·공개 목록 선제 수집기 활성화 여부 (`migrations/006` 및 `013` 필요) |
 | `COLLECTOR_ORIGINALS_ONLY` | 선택 | 코드 `false`, 예시 설정 `true` | 직접 경험이나 창작이 담긴 원문 선별. Supabase에서는 `014_capture_selection.sql` 적용 |
+| `COLLECTOR_WIDE_CAPTURE` | 선택 | 코드 `false`, 예시 `true` | 선별 모드에서 게시판 보관 범위를 넓히고 삭제 위험과 과거 저장 실패를 우선 고려 |
+| `COLLECTOR_REVISIT_BATCH` | 선택 | 코드 `0`, 예시 `8` | 이전 저장소에만 남았던 글의 주기당 재수집 상한. 재검사 총량의 1/3 이내 |
+| `PUBLISHER_ENABLED` | 선택 | `false` | 관측 기록 자동 발행. Supabase에서는 `015_publish_capture.sql` 적용 |
 | `CAPTURE_ROOT` | 선택 | `data/captures` | 비공개 파일 보존 경로 |
-| `CAPTURE_MAX_STORE_BYTES` | 선택 | `10737418240` | 캡처 파일 용량 상한 |
-| `CAPTURE_MIN_FREE_BYTES` | 선택 | `536870912` | 최소 여유 공간 |
+| `CAPTURE_ROTATE_OLDEST` | 선택 | 코드 `false`, 예시 `true` | 로컬 DB에서 저장 시각이 오래된 비공개 사본부터 정리. 꺼 두면 공간 부족 시 신규 저장을 중단 |
+| `CAPTURE_MAX_STORE_BYTES` | 선택 | 코드 `10737418240`, 예시 `32212254720` | 원문 파일 용량 상한. DB와 백업은 제외 |
+| `CAPTURE_MIN_FREE_BYTES` | 선택 | 코드 `536870912`, 예시 `10737418240` | 원문 저장 후 디스크에 남길 여유 공간 |
 | `RATELIMIT_ENABLED` / `RATELIMIT_WINDOW_SEC` | 선택 | `true` / `600` | 게스트 신원 발급과 재검사·검증 요청의 IP별 제한 및 적용 시간(초) |
 | `STORY_CLEANUP_MAX_VOTES` | 선택 | 임계값-1 | 이 표 수 이하의 오래된 미박제 글만 정리. 기존 복원글(`from_capture`)은 항상 보존 (`migrations/010` 권장) |
 | `WAYBACK_ENABLED` | 선택 | `false` | Internet Archive Wayback Machine 백업 위임 활성화 여부 (`migrations/007` 필요) |
@@ -283,6 +294,7 @@ test -e .env || cp .env.example .env
 # - migrations/012_story_value_score.sql             (기존 공개 글 가치 점수)
 # - migrations/013_discovery_queue.sql               (영속 발견 큐·원문 보존물 참조)
 # - migrations/014_capture_selection.sql             (원글 선별 및 기존 참조 보호)
+# - migrations/015_publish_capture.sql               (관측 기록 발행과 일일 한도)
 
 # 3. Docker 컨테이너 빌드 및 실행
 docker compose up -d

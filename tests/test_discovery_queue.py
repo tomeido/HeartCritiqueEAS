@@ -5,7 +5,6 @@ import hashlib
 import sqlite3
 from datetime import datetime, timedelta, timezone
 
-import httpx
 import pytest
 
 from services import collector, discovery, localdb
@@ -120,6 +119,20 @@ def test_crashed_lease_expires_and_single_claim_wins(db):
     assert discovery.claim(db, recovered, after)["attempts"] == 2
 
 
+def test_existing_parser_retry_does_not_hold_another_board_or_cancel_a_host_pause(db):
+    from services.article_content import MISSING_ARTICLE
+
+    future = (NOW + timedelta(hours=1)).isoformat()
+    queue_row(db, "news", status="retry", attempts=2, last_error=MISSING_ARTICLE,
+              cooldown=True, next_attempt_at=future)
+    queue_row(db, "humor", feed="https://a.example/board")
+    assert [row["url"] for row in discovery.ready(db, ["a"], 2, NOW)[0][1]] == ["humor"]
+    queue_row(db, "leased", status="capturing", last_error=MISSING_ARTICLE, next_attempt_at=future)
+    assert not discovery.ready(db, ["a"], 2, NOW)
+    db.table("discovery_queue").update({"status": "retry", "last_error": "HTTP 429"}).eq("url", "leased").execute()
+    assert not discovery.ready(db, ["a"], 2, NOW)
+
+
 def test_soft_deleted_post_does_not_starve_source(db):
     gone = queue_row(db, "https://a.example/1")
     live = queue_row(db, "https://a.example/2", first_seen=(NOW + timedelta(seconds=1)).isoformat())
@@ -144,6 +157,34 @@ def test_fairness_uses_durable_attempts_and_groups_multiple_feeds(db):
     groups = discovery.ready(db, ["a", "a", "b"], 4, NOW)
     assert [source for source, _ in groups] == ["b", "a"]
     assert sum(len(rows) for _, rows in groups) == 2
+
+
+def test_prioritize_queued_leads_pages_existing_rows_and_preserves_cooldowns(db, monkeypatch):
+    monkeypatch.setattr(discovery, "_PREVIEW_PAGE", 2)
+    seen = (NOW - timedelta(days=11)).isoformat()
+    leads = ["올해도 헌혈로 마무리 했습니다", "마지막 헌혈", "기부하기 여섯번째(인증)",
+             "도와주신 이웃에게 감사합니다", "나눔 후기"]
+    for i, title in enumerate(leads):
+        queue_row(db, str(i), title=title, first_seen=seen, next_attempt_at=seen)
+    queue_row(db, "summary", title="오늘 있었던 일", summary="자리를 양보해주셨습니다")
+    queue_row(db, "old", title="헌혈 후기", first_seen=(NOW - timedelta(days=15)).isoformat())
+    queue_row(db, "disabled", source="b", title="헌혈 후기")
+    queue_row(db, "spam", title="기부 인증 쿠폰 드립니다")
+    queue_row(db, "repost", title="[펌] 기부 인증")
+    queue_row(db, "lease", title="헌혈 후기", status="capturing", attempts=1)
+    queue_row(db, "retry", title="헌혈 후기", status="retry", attempts=1,
+              next_attempt_at=(NOW + timedelta(hours=1)).isoformat())
+    expected = {str(i) for i in range(len(leads))} | {"summary"}
+    before = {r["url"]: r for r in db.table("discovery_queue").select("*").execute().data}
+    assert discovery.prioritize_queued_leads(db, ["a"], NOW) == len(expected)
+    assert discovery.prioritize_queued_leads(db, ["a"], NOW) == 0
+    for row in db.table("discovery_queue").select("*").execute().data:
+        original = before[row["url"]]
+        if row["url"] in expected:
+            assert row == {**original, "priority": discovery.KINDNESS_PRIORITY}
+        else:
+            assert row == original
+    assert discovery.ready(db, ["a"], 20, NOW, rank_originals=True) == []
 
 
 def test_backoff_is_capped_and_hard_deleted_is_terminal(db):
@@ -258,6 +299,122 @@ def test_recheck_skips_disabled_catalog_domains_and_keeps_evidence(db, monkeypat
     assert disabled["last_checked"] is None and disabled["body_text"] == "keep original"
 
 
+def test_recent_selected_rechecks_keep_five_slots_under_backlog(db, monkeypatch):
+    now = datetime.now(timezone.utc)
+    monkeypatch.setattr(collector, "COLLECTOR_ORIGINALS_ONLY", True)
+    monkeypatch.setattr(collector, "COMMUNITY_SOURCES", [{"domain": "paused", "enabled": False}])
+
+    def add(name, due, age=2, **fields):
+        captured = (now - timedelta(days=age)).isoformat()
+        db.table("captured_posts").insert({
+            "source": "source", "url": name, "body_text": "original", "status": "live",
+            "selected_at": captured, "captured_at": captured,
+            "next_check_at": (now - timedelta(minutes=due)).isoformat(), **fields,
+        }).execute()
+
+    for i in range(20):
+        add(f"old-{i}", 2000 - i, age=45, selected_at=None)
+    for i in range(8):
+        add(f"new-{i}", 200 - i)
+    add("expired-selection", 500, age=31)
+    add("paused", 500, source="paused")
+    add("excluded", 500, selection_reason="제외")
+    add("deleted", 500, status="deleted", http_code=410)
+    add("future", -60)
+    add("needs-storage", 500, body_text=None, captured_at=None)
+    seen = []
+
+    async def fetch(url, *args, **kwargs):
+        seen.append(url)
+        return observation(url)
+
+    monkeypatch.setattr(collector, "fetch_observation", fetch)
+    assert asyncio.run(collector.recheck_captured_batch(15, storage_available=False)) == 15
+    assert [url for url in seen if url.startswith("new-")] == [f"new-{i}" for i in range(5)]
+    assert [url for url in seen if url.startswith("old-")] == [f"old-{i}" for i in range(10)]
+    # Small batches still serve the oldest due items first and never exceed budget.
+    seen.clear()
+    assert asyncio.run(collector.recheck_captured_batch(2, storage_available=False)) == 2
+    assert seen == ["old-10", "old-11"]
+
+
+def test_wide_rechecks_follow_new_saves_without_starving_older_items(db, monkeypatch):
+    now = datetime.now(timezone.utc)
+    monkeypatch.setattr(collector, "COLLECTOR_ORIGINALS_ONLY", True)
+    monkeypatch.setattr(collector, "WIDE_CAPTURE", True)
+    monkeypatch.setattr(collector, "_blocked_sources", {"paused"})
+
+    def add(name, minutes, **fields):
+        stored = (now - timedelta(days=2)).isoformat()
+        db.table("captured_posts").insert({
+            "source": "source", "url": name, "status": "live", "check_count": 1,
+            "selected_at": stored, "captured_at": stored, "capture_manifest_path": name,
+            "next_check_at": (now - timedelta(minutes=minutes)).isoformat(), **fields,
+        }).execute()
+
+    for i in range(25):
+        add(f"old-{i}", 2000 - i, selected_at=None)
+    for i in range(5):
+        add(f"repeat-{i}", 500 - i, check_count=2)
+    for i in range(20):
+        add(f"new-{i}", i + 2)
+    add("remote", 1, body_ref="old/remote")
+    add("no-artifact", 1, capture_manifest_path=None)
+    add("blocked", 1, source="paused")
+    add("terminal", 1, status="deleted", http_code=404)
+    add("future", -1)
+    seen = []
+
+    async def fetch(url, *args, **kwargs):
+        seen.append(url)
+        return observation(url)
+
+    monkeypatch.setattr(collector, "fetch_observation", fetch)
+    assert asyncio.run(collector.recheck_captured_batch(21, storage_available=True)) == 21
+    assert seen == ([f"new-{i}" for i in range(14)] + [f"repeat-{i}" for i in range(3)]
+                    + [f"old-{i}" for i in range(4)])
+
+
+def test_rechecks_skip_future_index_suffix_but_include_nulls(db, monkeypatch):
+    now = datetime.now(timezone.utc)
+    for name, date in (("due", now - timedelta(minutes=2)), ("future", now + timedelta(days=1)),
+                       ("unscheduled", None)):
+        db.table("captured_posts").insert({
+            "source": "source", "url": name, "body_text": "original", "status": "live",
+            "next_check_at": date.isoformat() if date else None,
+        }).execute()
+    seen = []
+
+    async def fetch(url, *args, **kwargs):
+        seen.append(url)
+        return observation(url)
+
+    monkeypatch.setattr(collector, "fetch_observation", fetch)
+    assert asyncio.run(collector.recheck_captured_batch(10, storage_available=True)) == 2
+    assert seen == ["unscheduled", "due"]
+    assert asyncio.run(collector.recheck_captured_batch(10, storage_available=True)) == 0
+
+
+def test_recent_and_global_recheck_overlap_does_not_waste_slots(db, monkeypatch):
+    now = datetime.now(timezone.utc)
+    monkeypatch.setattr(collector, "COLLECTOR_ORIGINALS_ONLY", True)
+    for i in range(8):
+        db.table("captured_posts").insert({
+            "source": "source", "url": str(i), "status": "live", "body_text": "original",
+            "selected_at": (now - timedelta(days=1)).isoformat() if i == 0 else None,
+            "next_check_at": None if i == 0 else (now - timedelta(minutes=10 - i)).isoformat(),
+        }).execute()
+    seen = []
+
+    async def fetch(url, *args, **kwargs):
+        seen.append(url)
+        return observation(url)
+
+    monkeypatch.setattr(collector, "fetch_observation", fetch)
+    assert asyncio.run(collector.recheck_captured_batch(6, storage_available=True)) == 6
+    assert seen == ["0", "1", "2", "3", "4", "5"]
+
+
 def test_capture_artifact_storage_failure_keeps_first_capture_retryable(db, monkeypatch):
     from services import preservation
     url = "https://a.example/1"
@@ -359,3 +516,82 @@ def test_discovery_reads_and_writes_off_event_loop(db, monkeypatch):
     assert asyncio.run(collector.poll_feeds(None))["queue_pending"] == 1
     assert [name for name, _ in calls] == ["_existing_urls", "enqueue"]
     assert all(thread != main_thread for _, thread in calls)
+
+
+def test_old_storage_failure_gets_a_turn_even_with_five_sources(db):
+    sources = [f"source-{i}" for i in range(5)]
+    for source in sources:
+        for i in range(8):
+            stamp = (NOW - timedelta(hours=i + 1)).isoformat()
+            queue_row(db, f"{source}-{i}", source, priority=8 - i, summary=None if i == 2 else "summary",
+                      first_seen=stamp, next_attempt_at=stamp)
+        queue_row(db, source + "-retry", source, status="retry", cooldown=False,
+                  attempts=3, last_error="capture artifact storage failed",
+                  first_seen=(NOW - timedelta(days=40)).isoformat())
+        queue_row(db, source + "-future", source, status="retry", cooldown=False,
+                  attempts=4, last_error="capture artifact storage failed",
+                  next_attempt_at=(NOW + timedelta(hours=1)).isoformat())
+    groups = discovery.ready(db, sources, 5, NOW, rank_originals=True, recover_failed=True)
+    assert len(groups) == 5
+    for source, rows in groups:
+        urls = {row["url"] for row in rows}
+        assert len(urls) == 5
+        assert {source + "-7", source + "-2", source + "-retry"} <= urls
+        assert source + "-future" not in urls
+
+
+def test_blocked_listing_never_drains_preexisting_backlog(db, monkeypatch):
+    queue_row(db, "https://a.example/one")
+    monkeypatch.setattr(collector, "COMMUNITY_FEEDS", [("a", "https://a.example/rss")])
+    monkeypatch.setattr(collector, "_blocked_sources", set())
+
+    async def blocked(*_):
+        return None, 403
+
+    async def forbidden(*_, **kwargs):
+        pytest.fail("A blocked listing must also pause its backlog and rechecks")
+
+    monkeypatch.setattr(collector, "_fetch_feed", blocked)
+    monkeypatch.setattr(collector, "fetch_observation", forbidden)
+    db.table("captured_posts").insert({"url": "https://a.example/other", "source": "a"}).execute()
+    assert asyncio.run(collector.poll_feeds(None))["captured"] == 0
+    assert asyncio.run(collector.recheck_captured_batch()) == 0
+    assert db.table("discovery_queue").select("attempts").execute().data == [{"attempts": 0}]
+
+
+def test_missing_markup_pauses_just_one_board_and_gone_is_not_a_storage_error(db, monkeypatch):
+    from services.article_content import MISSING_ARTICLE
+
+    news, board = "https://a.example/rss", "https://a.example/board"
+    monkeypatch.setattr(collector, "COMMUNITY_FEEDS", [("a", news), ("a", board)])
+    monkeypatch.setattr(collector, "COLLECTOR_MAX_CAPTURE_PER_CYCLE", 6)
+    monkeypatch.setattr(collector, "_blocked_sources", set())
+    for i, name in enumerate(["bad", "another", "gone", "readable"]):
+        queue_row(db, name, feed=news if i < 2 else board,
+                  next_attempt_at=(NOW + timedelta(seconds=i)).isoformat())
+
+    async def fetched(*args):
+        return b"<rss/>", 200
+
+    async def observe(url, *args, **kwargs):
+        if url == "bad":
+            return {**observation(url), "article_status": "unknown", "article_reason": MISSING_ARTICLE}
+        if url == "gone":
+            return {"net": "http", "http_code": 410, "final_url": url}
+        assert url == "readable"
+        return observation(url)
+
+    monkeypatch.setattr(collector, "_fetch_feed", fetched)
+    monkeypatch.setattr(collector, "fetch_observation", observe)
+    monkeypatch.setattr(collector, "_parse_source", lambda *a: [item("readable")])
+    result = asyncio.run(collector.poll_feeds(None))
+    assert result["gone_before_capture"] == result["captured"] == 1
+    assert collector._source_results[news]["capture_errors"] == 1
+    assert collector._source_results[board]["gone_before_capture"] == 1
+    assert collector._source_results[board]["capture_errors"] == 0
+    assert collector._source_results[board]["status"] == "ok"
+    rows = {r["url"]: r for r in db.table("discovery_queue").select("*").execute().data}
+    assert rows["bad"]["cooldown"] is False and rows["bad"]["status"] == "retry"
+    assert rows["another"]["attempts"] == 0
+    assert rows["gone"]["status"] == "deleted" and rows["readable"]["status"] == "captured"
+    assert "a" not in collector._blocked_sources

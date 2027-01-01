@@ -25,9 +25,9 @@ from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 
-from services.community_sources import COMMUNITY_SOURCES, parse_html_source
+from services.community_sources import COMMUNITY_SOURCES, is_board_article, parse_html_source
 from services.db import get_db
-from services import discovery, originality, preservation
+from services import discovery, local_archive, originality, preservation
 from services.tracker import (
     BOT_BLOCK_CODES,
     MAX_REDIRECTS,
@@ -38,7 +38,6 @@ from services.tracker import (
     _due_filter,
     _is_missing_column_error,
     _visible_text,
-    compute_next_check,
     decide_status,
     fetch_observation,
 )
@@ -105,6 +104,8 @@ def _value_col(db) -> bool:
 COLLECTOR_ENABLED = os.environ.get("COLLECTOR_ENABLED", "false").lower() == "true"
 # 원글 선별은 migrations/014가 필요하므로 구버전 DB에서는 별도로 활성화한다.
 COLLECTOR_ORIGINALS_ONLY = os.environ.get("COLLECTOR_ORIGINALS_ONLY", "false").lower() == "true"
+WIDE_CAPTURE = os.environ.get("COLLECTOR_WIDE_CAPTURE", "false").lower() == "true"
+REVISIT_BATCH = max(0, int(os.environ.get("COLLECTOR_REVISIT_BATCH", "0")))
 COLLECTOR_INTERVAL_SEC = int(os.environ.get("COLLECTOR_INTERVAL_SEC", "600"))
 COLLECTOR_INITIAL_DELAY_SEC = int(os.environ.get("COLLECTOR_INITIAL_DELAY_SEC", "90"))
 # 한 주기당 새 본문 캡처 상한(백프레셔·정중함). 발견이 많아도 본문 GET 은 이 수로 제한.
@@ -132,6 +133,8 @@ _next_poll_at: Optional[datetime] = None
 _last_result: Optional[dict] = None
 _selection_day: str | None = None
 _selected_today: int | None = None
+_storage_status: dict | None = None
+_blocked_sources: set[str] = set()
 
 
 def _selection_status() -> dict:
@@ -153,11 +156,16 @@ def _refresh_selection_count(db) -> None:
         logger.warning("[collector] 일일 원글 선정 집계 실패")
 
 
-async def _storage_available() -> bool:
+async def _storage_available(db) -> bool:
+    global _storage_status
     try:
+        _storage_status = await asyncio.to_thread(local_archive.status, db)
+        if _storage_status is not None:
+            return _storage_status["available"]
         return await asyncio.to_thread(preservation.storage_available)
-    except OSError:
-        logger.exception("[collector] 로컬 캡처 저장소 확인 실패")
+    except Exception as exc:
+        _storage_status = {"backend": "local", "available": False, "error": "inventory"}
+        logger.warning("[collector] 로컬 캡처 저장소 확인 실패 %s", type(exc).__name__)
         return False
 
 
@@ -171,6 +179,8 @@ def get_status() -> dict:
         "last_poll_at": _last_poll_at.isoformat() if _last_poll_at else None,
         "last_result": _last_result,
         "selection": _selection_status(),
+        **({"storage": dict(_storage_status)} if COLLECTOR_ENABLED and _storage_status else {}),
+        "wide_capture": WIDE_CAPTURE and COLLECTOR_ORIGINALS_ONLY,
     }
 
 
@@ -185,7 +195,7 @@ def get_sources_status() -> dict:
         result = {
             "status": "pending" if source["enabled"] else "disabled",
             "last_checked_at": None, "http_code": None, "discovered": 0,
-            "captured": 0, "attempted": 0, "capture_errors": 0, "error": None,
+            "captured": 0, "attempted": 0, "capture_errors": 0, "gone_before_capture": 0, "error": None,
         }
         if source["enabled"]:
             result.update(_source_results.get(source["url"], {}))
@@ -444,7 +454,8 @@ def _existing_urls(db, urls: list[str]) -> set:
 
 
 async def _first_capture_payload(obs: dict, res: dict, now_iso: str,
-                                 client: httpx.AsyncClient, title: str | None = None, *, db=None) -> dict:
+                                 client: httpx.AsyncClient, title: str | None = None, *,
+                                 db=None, source=None, post_id=None) -> dict:
     """Prepare an immutable first snapshot only after article/artifact validation."""
     if obs.get("net") != "ok" or res["status"] != "live":
         return {}
@@ -456,12 +467,20 @@ async def _first_capture_payload(obs: dict, res: dict, now_iso: str,
             return {}
         media_count = len(obs.get("media_urls") or [])
         decision = originality.evaluate(title, text, media_count)
-        if not decision.selected:
+        url = obs["capture"]["source_url"]
+        wider = (WIDE_CAPTURE and is_board_article(source, url)
+                 and obs.get("http_code") == 200 and obs.get("article_status") == "live"
+                 and is_board_article(source, obs.get("final_url"))
+                 and obs.get("final_url") == url
+                 and originality.wider_candidate(title, text, media_count,
+                     at_risk=predict_volatility(title, text, url)["hard"]))
+        if not (decision.selected or wider):
             return {"selection_reason": decision.reason, "rss_summary": None}
         if db is not None and not media_count and len(text or "") >= 160 and obs.get("article_hash"):
             matches = await asyncio.to_thread(
                 lambda: db.table("captured_posts").select("id").eq("content_hash", obs["article_hash"])
                 .eq("capture_state", "complete").not_.is_("captured_at", "null")
+                .is_("body_ref", "null")
                 .neq("url", obs["capture"]["source_url"]).limit(1).execute().data
             )
             if matches:
@@ -472,7 +491,10 @@ async def _first_capture_payload(obs: dict, res: dict, now_iso: str,
         "captured_at": now_iso,
     }
     if obs.get("capture"):
-        manifest = await preservation.preserve_capture(obs["capture"], client)
+        try:
+            manifest = await preservation.preserve_capture(obs["capture"], client, db=db, post_id=post_id)
+        except preservation.MediaUnavailable:
+            return {"body_text": None}  # Image-only retry, no manifest to attach.
         payload.update({
             "capture_manifest_path": manifest["manifest_path"],
             "capture_manifest_sha256": manifest["manifest_sha256"],
@@ -520,7 +542,8 @@ async def _capture(db, source: str, feed_url: str, item: dict,
     now_dt = datetime.now(timezone.utc)
     now_iso = now_dt.isoformat()
     try:
-        capture = await _first_capture_payload(obs, res, now_iso, client, item.get("title"), db=db)
+        capture = await _first_capture_payload(obs, res, now_iso, client, item.get("title"),
+                                               db=db, source=source, post_id=current["id"])
         if capture and not (capture.get("captured_at") or capture.get("selection_reason")):
             res = {"status": "error", "http_code": obs.get("http_code"),
                    "reason": "image-only article media unavailable", "baseline": None}
@@ -569,11 +592,14 @@ async def poll_feeds(client: httpx.AsyncClient) -> dict:
     모든 발견 URL 은 예산 사용 전에 영속 대기열에 저장한다. 캡처는 도메인별 한 건씩
     돌아가며 주기 예산을 쓴다. 마지막 시도 시각·실패 백오프도 DB 에 저장하므로
     재시작하거나 글이 목록에서 사라져도 재시도와 출처별 공정 분배가 유지된다."""
-    global _feed_cursor
+    global _feed_cursor, _blocked_sources
+    _blocked_sources = set()
     db = get_db()
     discovered = 0
     skipped_ads = 0
     reviewed_only = 0
+    gone_before_capture = 0
+    paused_feeds = set()
     scheduled_urls: set[str] = set()
 
     # 매 주기 시작점 회전: 신규 출처가 예산보다 많아져도 뒤쪽 피드를 굶기지 않는다.
@@ -588,15 +614,21 @@ async def poll_feeds(client: httpx.AsyncClient) -> dict:
         result = {
             "status": "pending", "last_checked_at": datetime.now(timezone.utc).isoformat(),
             "http_code": None, "discovered": 0, "captured": 0,
-            "attempted": 0, "capture_errors": 0, "error": None,
+            "attempted": 0, "capture_errors": 0, "gone_before_capture": 0, "error": None,
         }
         _source_results[feed_url] = result
         new_items: list = []
+        if source in _blocked_sources:
+            result.update(status="blocked", last_checked_at=None,
+                          error="같은 사이트에서 접근을 거부해 이번 확인을 건너뛰었습니다.")
+            continue
         try:
             raw, code = await _fetch_feed(feed_url, client)
             result["http_code"] = code
             if raw is None:
                 result["status"] = "blocked" if code in BOT_BLOCK_CODES else "error"
+                if code in BOT_BLOCK_CODES:
+                    _blocked_sources.add(source)
                 result["error"] = (f"HTTP {code}: 목록을 가져오지 못했습니다."
                                    if code else "목록 요청에 실패했습니다. 다음 주기에 재시도합니다.")
             else:
@@ -620,7 +652,10 @@ async def poll_feeds(client: httpx.AsyncClient) -> dict:
                         skipped_ads += 1
                         continue
                     if COLLECTOR_ORIGINALS_ONLY:
-                        it["_priority"] = originality.evaluate(it.get("title"), it.get("summary")).score
+                        it["_priority"] = originality.preview_priority(it.get("title"), it.get("summary"))
+                        if WIDE_CAPTURE and is_board_article(source, it["url"]):
+                            risk = predict_volatility(it.get("title"), it.get("summary"), it["url"])
+                            it["_priority"] += risk["score"] + (10 if risk["hard"] else 0)
                     else:
                         it["_priority"] = va["score"] + predict_volatility(
                             it.get("title"), it.get("summary") or "", it.get("url") or ""
@@ -642,11 +677,13 @@ async def poll_feeds(client: httpx.AsyncClient) -> dict:
     # 2) Drain the durable backlog, including posts no longer present in any feed.
     # Source cooldowns and attempt order are persisted, so restarts stay fair.
     budget = max(0, COLLECTOR_MAX_CAPTURE_PER_CYCLE)
-    available = await _storage_available()
+    available = await _storage_available(db)
     per_source = []
     if available and budget:
-        per_source = await asyncio.to_thread(discovery.ready, db, [source for source, _ in feeds],
-                                             budget, rank_originals=COLLECTOR_ORIGINALS_ONLY)
+        domains = [source for source, _ in feeds if source not in _blocked_sources]
+        per_source = await asyncio.to_thread(discovery.ready, db, domains, budget,
+                                             rank_originals=COLLECTOR_ORIGINALS_ONLY,
+                                             recover_failed=WIDE_CAPTURE)
     captured = 0
     idx = [0] * len(per_source)
     progressed = True
@@ -660,6 +697,8 @@ async def poll_feeds(client: httpx.AsyncClient) -> dict:
             candidate = candidates[idx[i]]
             idx[i] += 1
             progressed = True
+            if candidate["feed"] in paused_feeds:
+                continue
             it = discovery.claim(db, candidate)
             if it is None:
                 continue
@@ -688,18 +727,25 @@ async def poll_feeds(client: httpx.AsyncClient) -> dict:
                 if result is not None:
                     result["reviewed_only"] = result.get("reviewed_only", 0) + 1
             else:
-                pause_source = discovery.finish(db, it, success)
+                outcome = discovery.finish_attempt(db, it, success)
             if success:
                 captured += 1
                 if result is not None:
                     result["captured"] += 1
+            elif success is False and outcome.status == "deleted":
+                gone_before_capture += 1
+                if result is not None:
+                    result["gone_before_capture"] += 1
             elif success is False:
                 if result is not None:
                     result["capture_errors"] += 1
                     result["status"] = "error"
                     result["error"] = f"본문 확보 또는 저장 실패 {result['capture_errors']}건."
                 # A domain's blocked request pauses all its feeds for this cycle.
-                if pause_source:
+                if outcome.pause_feed:
+                    paused_feeds.add(feed_url)
+                if outcome.pause_source:
+                    _blocked_sources.add(source)
                     idx[i] = len(candidates)
             budget -= 1
             await _sleep_jitter()
@@ -707,7 +753,7 @@ async def poll_feeds(client: httpx.AsyncClient) -> dict:
     if COLLECTOR_ORIGINALS_ONLY:
         await asyncio.to_thread(_refresh_selection_count, db)
     return {"discovered": discovered, "captured": captured, "skipped_ads": skipped_ads,
-            "reviewed_only": reviewed_only, "storage_available": available,
+            "reviewed_only": reviewed_only, "gone_before_capture": gone_before_capture, "storage_available": available,
             **await asyncio.to_thread(discovery.summary, db)}
 
 
@@ -715,16 +761,19 @@ async def recheck_captured_batch(batch_size: int = COLLECTOR_RECHECK_BATCH, *,
                                  storage_available: bool | None = None) -> int:
     """만기 도래한 captured_posts 를 재검사해 삭제/변화를 감지(적응형 due 순). 검사 수 반환.
     tracker 와 동일하게 hard(404/410) deleted 만 큐에서 영구 제외하고, soft 는 정정 위해 유지."""
+    if batch_size <= 0:
+        return 0
     db = get_db()
     has_tracking_cols = _tracking_cols_state(db)
     if has_tracking_cols is None:
         logger.warning("[collector] 추적 컬럼 확인 실패로 확정 삭제 시각 기록을 다음 주기로 연기")
         return 0
     if storage_available is None:
-        storage_available = await _storage_available()
-    now_iso = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+        storage_available = await _storage_available(db)
+    now = datetime.now(timezone.utc).replace(microsecond=0)
+    now_iso = now.isoformat()
     cols = (
-        "id,url,title,captured_at,body_text,check_count,status,http_code,error_count,"
+        "id,url,source,title,captured_at,body_text,check_count,status,http_code,error_count,"
         "baseline_final_url,baseline_len,baseline_hash,"
         "baseline_del_match,baseline_blk_match,baseline_at"
     )
@@ -735,15 +784,16 @@ async def recheck_captured_batch(batch_size: int = COLLECTOR_RECHECK_BATCH, *,
     disabled_domains = {
         source["domain"] for source in COMMUNITY_SOURCES if not source["enabled"]
     } - {source["domain"] for source in COMMUNITY_SOURCES if source["enabled"]}
-    try:
+    disabled_domains.update(_blocked_sources)
+
+    local = isinstance(db, local_archive.LocalClient)
+    wide = COLLECTOR_ORIGINALS_ONLY and WIDE_CAPTURE
+
+    def due(limit: int, *, recent: bool = False, first: bool = False) -> list[dict]:
         query = (
             db.table("captured_posts")
-            .select(cols)
+            .select(cols + ",next_check_at")
             .or_(RECHECK_QUEUE_FILTER)
-            # 만기 도래 + NULL(혼합 상태 자가 복구) — tracker.recheck_batch 와 동일 정책.
-            .or_(_due_filter(now_iso))
-            .order("next_check_at", desc=False, nullsfirst=True)
-            .limit(batch_size)
         )
         # A disabled catalog domain must not continue receiving automated GETs
         # through previously captured rows. Existing evidence stays untouched.
@@ -751,30 +801,83 @@ async def recheck_captured_batch(batch_size: int = COLLECTOR_RECHECK_BATCH, *,
             query = query.not_.in_("source", sorted(disabled_domains))
         if COLLECTOR_ORIGINALS_ONLY:
             query = query.is_("selection_reason", "null")
+            if recent:
+                query = query.gte("selected_at", (now - timedelta(days=30)).isoformat())
+                if wide:
+                    query = (query.not_.is_("selected_at", "null").is_("body_ref", "null")
+                             .not_.is_("capture_manifest_path", "null").not_.is_("captured_at", "null"))
         if not storage_available:
             saved = "body_text.not.is.null,captured_at.not.is.null"
             if COLLECTOR_ORIGINALS_ONLY:
                 saved += ",body_ref.not.is.null"
             query = query.or_(saved)
-        resp = query.execute()
+        if first:
+            # Within the first-check share, take newly due pages before ancient
+            # retries. The separate oldest-first share continues to drain them.
+            return (query.eq("check_count", 1).lte("next_check_at", now_iso)
+                    .order("next_check_at", desc=True, nullsfirst=False).limit(limit).execute().data or [])
+        if local:
+            # All future timestamps sort after every NULL/due timestamp. Take
+            # the index prefix first, avoiding an OR + sort of the entire queue.
+            earliest = query.order("next_check_at", nullsfirst=True).limit(limit).execute().data or []
+            return [r for r in earliest if not r.get("next_check_at")
+                    or datetime.fromisoformat(r["next_check_at"]) <= now]
+        return (query.or_(_due_filter(now_iso)).order("next_check_at", nullsfirst=True)
+                .order("id").limit(limit).execute().data or [])
+
+    # 신규 원문 추적, 이전 저장소 자료 재확보, 밀린 재검사에 예산을 나눈다.
+    reserved = (batch_size // 7 if wide else min(5, batch_size // 3)) if COLLECTOR_ORIGINALS_ONLY else 0
+    first_checks = batch_size * 2 // 3 if wide else 0
+    try:
+        rows = await asyncio.to_thread(due, batch_size)
     except Exception as e:
         logger.warning(f"[collector] recheck 조회 실패: {e}")
         return 0
 
-    rows = resp.data or []
     if not rows:
         return 0
+    if (reserved or first_checks) and len(rows) == batch_size:
+        try:
+            fresh = await asyncio.to_thread(due, reserved, recent=True) if reserved else []
+            if first_checks:
+                first = await asyncio.to_thread(due, first_checks, recent=True, first=True)
+                first_ids = {r["id"] for r in first}
+                fresh = first + [r for r in fresh if r["id"] not in first_ids]
+        except Exception as e:
+            logger.warning("[collector] 최근 선별 글 조회 실패, 기본 재검사 유지: %s", type(e).__name__)
+        else:
+            fresh_ids = {row["id"] for row in fresh}
+            rows = (fresh + [row for row in rows if row["id"] not in fresh_ids])[:batch_size]
+    revisit = set()
+    if COLLECTOR_ORIGINALS_ONLY and storage_available and REVISIT_BATCH:
+        try:
+            sources = [source for source, _ in COMMUNITY_FEEDS if source not in disabled_domains]
+            ids = await asyncio.to_thread(local_archive.revisit_ids, db, sources, now_iso,
+                                          min(REVISIT_BATCH, batch_size // 3))
+            if ids:
+                legacy = await asyncio.to_thread(
+                    lambda: db.table("captured_posts").select(cols).in_("id", ids).execute().data)
+                revisit.update(ids)
+                rows = (legacy + [r for r in rows if r["id"] not in revisit])[:batch_size]
+        except Exception as exc:
+            logger.warning("[collector] 이전 저장소 대상 확인 실패 %s", type(exc).__name__)
 
     newly_deleted = 0
     newly_hard = 0
     checked = 0
     async with httpx.AsyncClient(max_redirects=MAX_REDIRECTS) as client:
         for row in rows:
+            if row["source"] in disabled_domains:
+                continue
             needs_capture = not (row.get("captured_at") or row.get("body_text") or row.get("body_ref"))
+            refetch = (row["id"] in revisit and storage_available and not row.get("body_text")
+                       and is_board_article(row["source"], row["url"]))
             if needs_capture and not storage_available:
                 continue
-            obs = await fetch_observation(row["url"], client, capture_text=needs_capture,
-                                          capture_artifacts=needs_capture)
+            obs = await fetch_observation(row["url"], client, capture_text=needs_capture or refetch,
+                                          capture_artifacts=needs_capture or refetch)
+            if obs.get("http_code") in BOT_BLOCK_CODES or obs.get("bot_challenge"):
+                disabled_domains.add(row["source"])
             checked += 1
             res = decide_status(obs, row["url"], _baseline_from_row(row))
             prev = row.get("status")
@@ -784,9 +887,23 @@ async def recheck_captured_batch(batch_size: int = COLLECTOR_RECHECK_BATCH, *,
             # captured_posts 는 적응형 컬럼이 항상 있으므로 adaptive=True. deleted_at·
             # newly_deleted 는 _build_update 가 다루지 않으므로 여기서 처리한다.
             capture = {}
-            if needs_capture:
+            if (refetch and res["status"] == "live" and res["http_code"] == 200
+                    and obs.get("capture") and obs.get("article_status") == "live"
+                    and obs.get("final_url") == row["url"] and not obs.get("html_truncated")):
                 try:
-                    capture = await _first_capture_payload(obs, res, ni, client, row.get("title"), db=db)
+                    snapshot = {**obs["capture"], "provenance": {
+                        "provider": "revisit", "original_url": row["url"], "retrieved_at": ni}}
+                    await preservation.preserve_capture(snapshot, client, db=db, post_id=row["id"])
+                except preservation.MediaUnavailable:
+                    pass  # Leave the old reference eligible for a later retry.
+                except preservation.CaptureStorageFull:
+                    storage_available = False
+                except Exception as exc:
+                    logger.warning("[collector] 이전 저장소 글 재확보 실패 %s", type(exc).__name__)
+            elif needs_capture:
+                try:
+                    capture = await _first_capture_payload(obs, res, ni, client, row.get("title"),
+                                                           db=db, source=row["source"], post_id=row["id"])
                     if capture and not (capture.get("captured_at") or capture.get("selection_reason")):
                         res = {"status": "error", "http_code": obs.get("http_code"),
                                "reason": "image-only article media unavailable", "baseline": None}
@@ -849,7 +966,7 @@ def _table_exists() -> bool:
         return False
 
 
-async def background_loop() -> None:
+async def background_loop(publication_ready: asyncio.Event | None = None) -> None:
     """앱 lifespan 동안 도는 선제 수집 루프 (피드 폴링 → 캡처 → 삭제 재검사)."""
     global _next_poll_at, _last_poll_at, _last_result
 
@@ -862,17 +979,33 @@ async def background_loop() -> None:
         return
 
     logger.info(f"[collector] 시작 · feeds={len(COMMUNITY_FEEDS)} · interval={COLLECTOR_INTERVAL_SEC}s")
+    await _storage_available(get_db())
     _next_poll_at = datetime.now(timezone.utc) + timedelta(seconds=COLLECTOR_INITIAL_DELAY_SEC)
     try:
         await asyncio.sleep(COLLECTOR_INITIAL_DELAY_SEC)
     except asyncio.CancelledError:
         return
 
+    if COLLECTOR_ORIGINALS_ONLY:
+        try:
+            boosted = await asyncio.to_thread(
+                discovery.prioritize_queued_leads, get_db(), [source for source, _ in COMMUNITY_FEEDS]
+            )
+            logger.info("[collector] 최근 14일 미시도 선행 후보 %d건 우선순위 조정", boosted)
+        except Exception as e:
+            # 기존 대기열 보정이 불가능해도 새 글 발견과 재검사는 계속한다.
+            logger.warning("[collector] 기존 대기열 우선순위 조정 실패: %s", type(e).__name__)
+
     while True:
         try:
+            _next_poll_at = None
             async with httpx.AsyncClient(max_redirects=MAX_REDIRECTS) as client:
                 poll = await poll_feeds(client)
             rechecked = await recheck_captured_batch(storage_available=poll["storage_available"])
+            available = await _storage_available(get_db())
+            poll["storage_available"] = poll["storage_available"] and available
+            if publication_ready is not None and (poll["captured"] or rechecked):
+                publication_ready.set()
             _last_poll_at = datetime.now(timezone.utc)
             _last_result = {**poll, "rechecked": rechecked, "at": _last_poll_at.isoformat()}
             if poll["captured"] or rechecked:

@@ -86,6 +86,31 @@ COMMUNITY_SOURCES = [
 ]
 
 
+# 게시판 글의 표준 URL만 확대 수집·재확보·공개 대상으로 쓴다. 뉴스와 거래 목록은 제외한다.
+_ARTICLE_URLS = {
+    "ppomppu-free": r"www\.ppomppu\.co\.kr/zboard/view\.php\?id=freeboard&no=[0-9]+",
+    "clien-park": r"www\.clien\.net/service/board/park/[0-9]+",
+    "bobaedream-free": r"www\.bobaedream\.co\.kr/view\?code=freeb&No=[0-9]+",
+    "theqoo-hot": r"theqoo\.net/hot/[0-9]+",
+    "dcinside-best": r"gall\.dcinside\.com/board/view/\?id=(?:dcbest|hit)&no=[0-9]+",
+    "dogdrip-best": r"www\.dogdrip\.net/(?:dogdrip/)?[0-9]+",
+    "82cook-free": r"www\.82cook\.com/entiz/read\.php\?bn=15&num=[0-9]+",
+    "humoruniv-best": r"web\.humoruniv\.com/board/humor/read\.html\?table=pds&number=[0-9]+",
+    "todayhumor-best": r"www\.todayhumor\.co\.kr/board/view\.php\?table=bestofbest&no=[0-9]+",
+    "inven-openissue": r"www\.inven\.co\.kr/board/webzine/2097/[0-9]+",
+    "ruliweb-humor": r"bbs\.ruliweb\.com/(?:best|community)/board/300143/read/[0-9]+",
+    "quasarzone-free": r"quasarzone\.com/bbs/qb_free/views/[0-9]+",
+}
+ARTICLE_BOARDS = {
+    s["domain"]: (s["name"], re.compile("https?://" + _ARTICLE_URLS[s["id"]]))
+    for s in COMMUNITY_SOURCES if s["enabled"] and s["id"] in _ARTICLE_URLS
+}
+
+def is_board_article(source, url):
+    board = ARTICLE_BOARDS.get(source)
+    return bool(board and board[1].fullmatch(url or ""))
+
+
 _VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}
 _DECORATION = {"list_comment_num", "reply_num", "reply_numbox", "comment_count", "reply_count", "con-comment"}
 

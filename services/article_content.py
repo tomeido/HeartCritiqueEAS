@@ -11,6 +11,7 @@ from html.parser import HTMLParser
 from urllib.parse import parse_qs, urljoin, urlsplit
 
 PARSER_VERSION = "community-v1"
+MISSING_ARTICLE = "본문 영역을 확인하지 못했습니다."
 _MAX_DEPTH = 256
 _MAX_NODES = 50_000
 _MAX_REGIONS = 64
@@ -221,7 +222,7 @@ def extract_article(url: str, html: str) -> dict:
     """
     site = _site(url)
     result = {"supported": bool(site), "body_text": None, "media_urls": [],
-              "status": "unknown", "reason": "본문 영역을 확인하지 못했습니다.",
+              "status": "unknown", "reason": MISSING_ARTICLE,
               "parser_version": PARSER_VERSION}
     try:
         parser = _ArticleParser(url, site)

@@ -140,6 +140,8 @@ citation_checks=story_id,url / captured·wayback=url, stories 만 id + origin UR
 | `COLLECTOR_ENABLED` | | 공개 목록에서 원문을 수집한다. 기본값은 `false`다. |
 | `COLLECTOR_ORIGINALS_ONLY` | | 원글 선별을 사용한다. Supabase는 `migrations/014_capture_selection.sql`까지 적용한다. |
 | `CAPTURE_MAX_STORE_BYTES` | | 캡처 파일의 용량 상한. 기본값은 10GiB다. |
+| `CAPTURE_ROTATE_OLDEST` | | 로컬 DB의 오래된 비공개 사본부터 정리한다. 현재 운영 서버는 30GiB 상한과 여유 공간 10GiB를 적용한다. |
+| `COLLECTOR_WIDE_CAPTURE`, `COLLECTOR_REVISIT_BATCH` | | 공개 게시판의 확대 수집 및 이전 저장소에만 있는 원문 재수집. 현재 버전은 과거 자료와 구분한다. |
 | `WAYBACK_ENABLED` | | Wayback 위임 박제(`services/wayback.py`) 켜기. **기본 `false`** — `migrations/007` 적용 + `TRACKER_ENABLED=true` 필요. 원본 삭제 대비 중립 외부 스냅샷을 IA Save Page Now 에 위임 |
 | `IA_ACCESS_KEY` / `IA_SECRET_KEY` | Wayback save | IA S3 키(`archive.org/account/s3.php`). 없으면 availability(기존 스냅샷 조회)만 동작, 신규 save 불가 |
 | `PROXY_FETCH_ENABLED` | | 추적 불가(봇차단) 출처의 프록시 2차 관측(`services/proxyfetch.py`) 켜기. **기본 `false`**(출처 URL 이 프록시 사업자에 전달됨 — 옵트인). soft 신호 전용이라 임계값엔 영향 없음. `PROXY_FETCH_BASE`(기본 Jina Reader)·`PROXY_FETCH_API_KEY` 로 프록시 교체/인증 |

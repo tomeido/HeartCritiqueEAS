@@ -17,6 +17,7 @@ import shutil
 import stat
 import tempfile
 import uuid
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
@@ -48,6 +49,7 @@ _IMAGE_DOMAINS = {
     "imgur.com", "i.imgur.com",
 }
 _IMAGE_TYPES = {"image/jpeg": ".jpg", "image/png": ".png", "image/gif": ".gif", "image/webp": ".webp"}
+TEXT_SCOPE = "verified_article_text"
 
 
 def _sha(data: bytes) -> str:
@@ -177,7 +179,10 @@ def _offline_html(manifest: dict, body_text: str) -> bytes:
              "<title>Private article capture</title><style>body{max-width:900px;margin:3rem auto;padding:1rem;font-family:sans-serif}pre{white-space:pre-wrap;overflow-wrap:anywhere}img{max-width:100%}small{color:#555}</style>",
              "<h1>보존된 게시물</h1><small>", html.escape(manifest["source_url"]), "<br>",
              html.escape(manifest["fetched_at"]), " · ", html.escape(manifest["state"]),
-             "</small><pre>", html.escape(body_text), "</pre>"]
+             "</small>"]
+    if manifest.get("scope") == TEXT_SCOPE:
+        parts.append("<p>당시 본문 지문과 일치한 RSS 텍스트입니다. 원본 HTML과 첨부 사진은 없습니다.</p>")
+    parts.extend(["<pre>", html.escape(body_text), "</pre>"])
     for item in manifest["media"]:
         if item["state"] == "saved":
             parts.extend(['<figure><img src="', html.escape(item["path"], quote=True),
@@ -205,11 +210,10 @@ def _fsync_directory(path: Path) -> None:
         os.close(fd)
 
 
-def _store_bytes(root: Path) -> int:
+def _store_bytes(root: Path, *, manifests=None) -> int:
     """Count stored files with one metadata lookup per regular file.
 
-    This is still an O(n) scan on every append, including leftover staging
-    files. Directory symlinks are not traversed; file symlinks count their
+    Include leftover staging files. Directory symlinks are not traversed; file symlinks count their
     targets, as in the previous Path-based scan.
     """
     total = 0
@@ -228,11 +232,17 @@ def _store_bytes(root: Path) -> int:
                     raise
                 if stat.S_ISREG(metadata.st_mode):
                     total += metadata.st_size
+                    if manifests is not None and entry.name == "manifest.json" and not entry.is_symlink():
+                        manifests.append(str(Path(entry.path).relative_to(root)))
     return total
 
 
 class CaptureStorageFull(OSError):
     """Pause new captures without counting a failed request against the source."""
+
+
+class MediaUnavailable(Exception):
+    """An image-only shell cannot displace a previously archived post."""
 
 
 def storage_available() -> bool:
@@ -245,26 +255,46 @@ def storage_available() -> bool:
     return MAX_STORE_BYTES > 0 and shutil.disk_usage(root).free > MIN_FREE_BYTES
 
 
-def _commit(root: Path, capture: dict, manifest: dict, objects: dict[str, bytes]) -> dict:
+@contextmanager
+def volume_lock(root):
+    if root.is_symlink():
+        raise ValueError("unsafe capture root")
     root.mkdir(parents=True, exist_ok=True, mode=0o700)
     os.chmod(root, 0o700)
-    # Serialize budget check and commit across processes. Never remove captures
-    # when full: raise so the persistent discovery queue can retry later.
-    with (root / ".write.lock").open("a+b") as lock:
+    fd = os.open(root / ".write.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, "r+b") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        os.chmod(root / ".write.lock", 0o600)
+        os.fchmod(lock.fileno(), 0o600)
+        yield lock
+
+
+def _commit(root: Path, capture: dict, manifest: dict, objects: dict[str, bytes],
+            db=None, post_id=None) -> dict:
+    from services import local_archive
+
+    with volume_lock(root) as lock:
         offline = _offline_html(manifest, capture.get("body_text") or "")
         manifest["offline"] = {"path": "index.html", "bytes": len(offline), "sha256": _sha(offline)}
         encoded = json.dumps(manifest, ensure_ascii=False, sort_keys=True, indent=2).encode()
-        used = _store_bytes(root)
         required = sum(len(value) for value in objects.values()) + len(offline) + len(encoded)
-        if used + required > MAX_STORE_BYTES:
-            raise CaptureStorageFull("capture_store_full")
-        if shutil.disk_usage(root).free - required < MIN_FREE_BYTES:
-            raise CaptureStorageFull("capture_disk_reserve")
         url_hash = _sha(manifest["source_url"].encode())
         parent = root / "versions" / url_hash
+        if parent.parent.is_symlink() or parent.is_symlink():
+            raise ValueError("unsafe capture parent")
+        managed = root == CAPTURE_ROOT and post_id and isinstance(db, local_archive.LocalClient)
+        if managed:
+            plan = local_archive.plan(db, root, lock, required, manifest)
+        else:
+            if _store_bytes(root) + required > MAX_STORE_BYTES:
+                raise CaptureStorageFull("capture_store_full")
+            if shutil.disk_usage(root).free - required < MIN_FREE_BYTES:
+                raise CaptureStorageFull("capture_disk_reserve")
+            os.utime(lock.fileno())
+        new_parent = not parent.exists()
         parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        if managed and new_parent:
+            _fsync_directory(parent.parent)
+            _fsync_directory(root)
         version = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ") + "-" + uuid.uuid4().hex[:12]
         staging = Path(tempfile.mkdtemp(prefix=".pending-", dir=parent))
         try:
@@ -277,32 +307,68 @@ def _commit(root: Path, capture: dict, manifest: dict, objects: dict[str, bytes]
             final = parent / version
             os.rename(staging, final)
             _fsync_directory(parent)
+            if managed:
+                local_archive.finish(db, root, lock, plan, str((final / "manifest.json").relative_to(root)),
+                                     post_id, _sha(encoded), required, manifest)
         except BaseException:
             shutil.rmtree(staging, ignore_errors=True)
             raise
     return {"manifest_path": str((final / "manifest.json").relative_to(root)),
             "manifest_sha256": _sha(encoded), "state": manifest["state"],
-            "html_sha256": manifest["html"]["sha256"],
+            "html_sha256": manifest.get("html", {}).get("sha256"),
             "media_saved": sum(item["state"] == "saved" for item in manifest["media"]),
             "media_failed": sum(item["state"] != "saved" for item in manifest["media"]),
-            "truncated": manifest["html"]["truncated"]}
+            "truncated": manifest.get("html", {}).get("truncated")}
+
+
+def store_verified_text(db, post_id, url, captured_at, text, expected):
+    """Retain verified article bytes without manufacturing an HTTP response."""
+    from services.localdb import LocalClient
+
+    raw = text.encode("utf-8")
+    if not isinstance(db, LocalClient) or not text.strip() or _sha(raw) != expected:
+        raise ValueError("unverified article text")
+    name = f"article-{expected}.txt"
+    now = datetime.now(timezone.utc).isoformat()
+    manifest = {
+        "schema_version": 1, "scope": TEXT_SCOPE, "state": "partial",
+        "source_url": _clean_url(url), "fetched_at": captured_at, "preserved_at": now,
+        "provenance": {"provider": "rss", "retrieved_at": now},
+        "text": {"path": name, "bytes": len(raw), "sha256": expected},
+        "article_text_sha256": expected, "media": [],
+    }
+    return _commit(CAPTURE_ROOT, {"body_text": text}, manifest, {name: raw}, db, post_id)
+
+
+def object_records(manifest):
+    if manifest.get("scope") == TEXT_SCOPE:
+        text = manifest["text"]
+        if (manifest["state"] != "partial" or "html" in manifest or manifest["media"] != []
+                or text["sha256"] != manifest["article_text_sha256"] or text["bytes"] <= 0
+                or text["path"] != f"article-{text['sha256']}.txt"
+                or manifest["provenance"]["provider"] != "rss"):
+            raise ValueError("invalid text-only version")
+        return [text, manifest["offline"]]
+    return [manifest["html"], manifest["offline"],
+            *(item for item in manifest["media"] if item["state"] == "saved")]
 
 
 async def preserve_capture(capture: dict, client: httpx.AsyncClient,
                            root: Path | str | None = None,
-                           fetch_media: bool = True) -> dict:
+                           fetch_media: bool = True, *, db=None, post_id=None) -> dict:
     """Store a valid tracker capture; errors propagate for persistent retries."""
     raw = capture.get("raw_body")
     if not isinstance(raw, bytes) or not raw or not (capture.get("body_text") or capture.get("media_urls")):
         raise ValueError("capture_requires_original_and_article")
     if len(raw) > tracker.MAX_BODY_BYTES:
         raise ValueError("capture_exceeds_html_limit")
-    stored, redacted = _redact_body(raw)
+    stored, redacted = await asyncio.to_thread(_redact_body, raw)
     raw_hash = _sha(stored)
     raw_path = f"html-{raw_hash}.bin"
     objects = {raw_path: stored}
     media, total = [], 0
     seen = set()
+    paused = False
     deadline = asyncio.get_running_loop().time() + PAGE_MEDIA_DEADLINE_SEC
     for index, url in enumerate(capture.get("media_urls") or []):
         if not isinstance(url, str) or url in seen:
@@ -310,6 +376,9 @@ async def preserve_capture(capture: dict, client: httpx.AsyncClient,
         seen.add(url)
         if not fetch_media:
             media.append({"url": _clean_url(url), "state": "failed", "reason": "historical_media_not_restored"})
+            continue
+        if paused:
+            media.append({"url": _clean_url(url), "state": "failed", "reason": "media_requests_paused"})
             continue
         remaining_time = deadline - asyncio.get_running_loop().time()
         remaining_bytes = min(MAX_MEDIA_BYTES, MAX_TOTAL_MEDIA_BYTES - total)
@@ -321,6 +390,7 @@ async def preserve_capture(capture: dict, client: httpx.AsyncClient,
                 item, body = await _fetch_media(url, capture["final_url"], client, remaining_bytes)
         except asyncio.TimeoutError:
             item, body = {"url": _clean_url(url), "state": "failed", "reason": "page_media_timeout"}, None
+        paused = item.get("http_code") in (429, 430, 503)
         total += item.get("received_bytes", 0)
         if body is not None:
             path = f"image-{item['sha256']}{item.pop('extension')}"
@@ -351,11 +421,11 @@ async def preserve_capture(capture: dict, client: httpx.AsyncClient,
             if key in {"provider", "snapshot_timestamp", "original_url", "archive_url", "retrieved_at"}
         }
     return await asyncio.to_thread(_commit, Path(root) if root is not None else CAPTURE_ROOT,
-                                   capture, manifest, objects)
+                                   capture, manifest, objects, db if root is None else None, post_id)
 
 
 def verify_capture(manifest_path: str, expected_sha256: str | None = None,
-                   root: Path | str | None = None) -> dict:
+                   root: Path | str | None = None, *, expected_url: str | None = None) -> dict:
     """Read-only integrity audit for backup/restore and deployment checks."""
     base = (Path(root) if root is not None else CAPTURE_ROOT).resolve()
     path = (base / manifest_path).resolve()
@@ -369,8 +439,11 @@ def verify_capture(manifest_path: str, expected_sha256: str | None = None,
         manifest = json.loads(encoded)
         if manifest.get("schema_version") != 1 or manifest.get("state") not in ("complete", "partial"):
             errors.append("invalid_manifest_schema")
-        records = [manifest["html"], manifest["offline"]] + [item for item in manifest["media"] if item["state"] == "saved"]
-        for record in records:
+        if expected_url is not None and manifest.get("source_url") != expected_url:
+            errors.append("source_url_mismatch")
+        if manifest["offline"]["path"] != "index.html":
+            errors.append("invalid_offline_path")
+        for record in object_records(manifest):
             obj = (path.parent / record["path"]).resolve()
             if not obj.is_relative_to(path.parent) or obj == path:
                 errors.append("object_path_escape")
@@ -385,7 +458,12 @@ def verify_capture(manifest_path: str, expected_sha256: str | None = None,
                 errors.append(f"object_missing:{record['path']}")
         if manifest["state"] == "complete" and (manifest["html"]["truncated"] or any(item["state"] != "saved" for item in manifest["media"])):
             errors.append("false_complete")
-        return {"valid": not errors, "storage": "local", "errors": errors, "objects_verified": verified,
-                "state": manifest["state"], "manifest_sha256": _sha(encoded)}
-    except (OSError, ValueError, KeyError, TypeError) as exc:
+        report = {"valid": not errors, "storage": "local", "errors": errors, "objects_verified": verified,
+                  "state": manifest["state"], "manifest_sha256": _sha(encoded)}
+        if expected_url is not None and not errors:
+            report.update(offline=str(path.with_name("index.html").relative_to(base)),
+                          scope=manifest.get("scope"), fetched_at=manifest.get("fetched_at"),
+                          snapshot_timestamp=manifest.get("provenance", {}).get("snapshot_timestamp"))
+        return report
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
         return {"valid": False, "errors": [f"manifest_unreadable:{type(exc).__name__}"], "objects_verified": verified}

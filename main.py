@@ -39,6 +39,7 @@ from services.threshold import DEFAULT_THRESHOLD  # noqa: E402
 from services.tracker import TRACKER_ENABLED, background_loop as tracker_loop  # noqa: E402
 from services.cleanup import CLEANUP_ENABLED, background_loop as cleanup_loop  # noqa: E402
 from services.collector import COLLECTOR_ENABLED, background_loop as collector_loop  # noqa: E402
+from services import publisher  # noqa: E402
 
 import logging  # noqa: E402
 
@@ -80,8 +81,11 @@ async def lifespan(app: FastAPI):
         tasks.append(asyncio.create_task(tracker_loop(), name="tracker"))
     if CLEANUP_ENABLED:
         tasks.append(asyncio.create_task(cleanup_loop(), name="cleanup"))
+    ready = asyncio.Event() if publisher.ENABLED else None
     if COLLECTOR_ENABLED:
-        tasks.append(asyncio.create_task(collector_loop(), name="collector"))
+        tasks.append(asyncio.create_task(collector_loop(ready), name="collector"))
+    if publisher.ENABLED:
+        tasks.append(asyncio.create_task(publisher.background_loop(ready), name="publisher"))
     for t in tasks:
         t.add_done_callback(_on_task_done)
     app.state.bg_tasks = tasks

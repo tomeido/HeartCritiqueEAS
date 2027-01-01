@@ -29,6 +29,7 @@ def create_demo():
         "WITNESS_DB_PATH": ":memory:", "GUEST_TOKEN_SECRET": secrets.token_hex(32),
         "PUBLIC_BASE_URL": "", "AGENT_PRIVATE_KEY": "", "IRYS_NETWORK": "devnet",
         "SUPABASE_URL": "", "SUPABASE_ANON_KEY": "", "SUPABASE_SERVICE_ROLE_KEY": "",
+        "PUBLISHER_ENABLED": "false",
         "TRACKER_ENABLED": "false", "COLLECTOR_ENABLED": "false", "STORY_CLEANUP_ENABLED": "false",
         "WAYBACK_ENABLED": "false", "PROXY_FETCH_ENABLED": "false",
         "IA_ACCESS_KEY": "", "IA_SECRET_KEY": "", "PROXY_FETCH_API_KEY": "",
@@ -39,7 +40,7 @@ def create_demo():
 
     db = get_db()
     if getattr(db, "path", None) != ":memory:" or any((
-        main.TRACKER_ENABLED, main.COLLECTOR_ENABLED, main.CLEANUP_ENABLED,
+        main.TRACKER_ENABLED, main.COLLECTOR_ENABLED, main.CLEANUP_ENABLED, main.publisher.ENABLED,
     )):
         raise RuntimeError("새 터미널에서 python -m scripts.demo 로 실행하세요.")
 
